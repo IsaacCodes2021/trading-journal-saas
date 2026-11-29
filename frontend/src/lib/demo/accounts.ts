@@ -157,6 +157,10 @@ const INITIAL_FEES: [number, FeeSchedule][] = [1, 2, 3, 4].map((id) => [
   { NQ: '2.20', MNQ: '0.74', ES: '2.20', GC: '2.50', CL: '2.50', '*': '2.50' },
 ])
 
+// The fees a new account starts with, as the backend's finance.STARTING_FEES: a Tradovate simulated account's exchange,
+// NFA and clearing fees for the six most traded roots, round trip.
+const STARTING_FEES: FeeSchedule = { ES: '3.16', MES: '1.10', NQ: '3.16', MNQ: '1.10', GC: '3.70', MGC: '1.80' }
+
 const entry = (
   id: number,
   account_id: number,
@@ -354,6 +358,7 @@ export function createAccount(input: AccountDetailsInput): AccountDetail {
     phase,
   })
   accounts = [...accounts, account]
+  fees.set(account.id, { ...STARTING_FEES })
   return account
 }
 

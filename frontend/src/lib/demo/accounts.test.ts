@@ -251,6 +251,18 @@ describe('fees', () => {
     expect(await demoSource.fees(5)).toEqual({}) // an account with none set
   })
 
+  it('gives a new account the fees for the six most traded contracts', async () => {
+    const created = await demoSource.createAccount(details({ name: 'New with fees' }))
+    expect(await demoSource.fees(created.id)).toEqual({
+      ES: '3.16',
+      MES: '1.10',
+      NQ: '3.16',
+      MNQ: '1.10',
+      GC: '3.70',
+      MGC: '1.80',
+    })
+  })
+
   it('sets a fee by contract, in capitals, in cents, and a blank contract means any other', async () => {
     await demoSource.setFee(5, ' nq ', '2.2')
     await demoSource.setFee(5, '', '3')

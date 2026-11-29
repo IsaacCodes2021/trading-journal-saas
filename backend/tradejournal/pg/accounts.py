@@ -25,7 +25,7 @@ from ..accounts import (
     check_phase,
     check_purchase_date,
 )
-from ..finance import DEFAULT_FEE_KEY, ZERO, to_money
+from ..finance import DEFAULT_FEE_KEY, STARTING_FEES, ZERO, to_money
 from . import usage
 
 
@@ -238,6 +238,12 @@ def set_fee(conn: psycopg.Connection, account_id: int, symbol_root: str, rate: D
            DO UPDATE SET fee_per_contract_rt = EXCLUDED.fee_per_contract_rt""",
         (account_id, root, rate),
     )
+
+
+def set_starting_fees(conn: psycopg.Connection, account_id: int) -> None:
+    """Give a new account the starting fees for the six most traded roots (finance.STARTING_FEES)."""
+    for root, rate in STARTING_FEES.items():
+        set_fee(conn, account_id, root, rate)
 
 
 def remove_fee(conn: psycopg.Connection, account_id: int, symbol_root: str) -> None:

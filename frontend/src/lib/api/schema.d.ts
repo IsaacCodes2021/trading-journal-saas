@@ -548,8 +548,8 @@ export interface paths {
         put?: never;
         /**
          * Create Account
-         * @description A new account with no rules and no fees yet (set those next). The purchase date is required: it decides which
-         *     version of the firm's rules applies.
+         * @description A new account with no rules yet (set those next) and the starting fees for ES, MES, NQ, MNQ, GC and MGC, which
+         *     the trader can change. The purchase date is required: it decides which version of the firm's rules applies.
          */
         post: operations["create_account"];
         delete?: never;

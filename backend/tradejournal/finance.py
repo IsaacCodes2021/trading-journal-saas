@@ -25,6 +25,19 @@ TICK_QUANTUM = Decimal("0.0001")
 # Fee schedule key that applies to any symbol root without its own rate.
 DEFAULT_FEE_KEY = "*"
 
+# The fees a new account starts with, $ per contract round trip, for the six most traded roots. They are what a
+# Tradovate simulated account charges: no commission, only the exchange + NFA (National Futures Association) and clearing
+# fees from Tradovate's itemized commission table of August 14, 2026, doubled for the round trip. The trader can change
+# or remove any of them, and other roots still need their own rate.
+STARTING_FEES: dict[str, Decimal] = {
+    "ES": Decimal("3.16"),  # (1.39 + 0.19) x 2
+    "MES": Decimal("1.10"),  # (0.36 + 0.19) x 2
+    "NQ": Decimal("3.16"),  # (1.39 + 0.19) x 2
+    "MNQ": Decimal("1.10"),  # (0.36 + 0.19) x 2
+    "GC": Decimal("3.70"),  # (1.66 + 0.19) x 2
+    "MGC": Decimal("1.80"),  # (0.71 + 0.19) x 2
+}
+
 # Dollar value of a one-point move for one contract. Only used to sanity-check the
 # CSV's own P&L column; the CSV value is always the one stored.
 POINT_VALUES: dict[str, Decimal] = {
