@@ -9,7 +9,7 @@ from helpers import SAMPLE, fixture_bytes
 from pg_helpers import api_client as api
 from pg_helpers import make_account
 
-from tradejournal.finance import to_money
+from tradejournal.finance import STARTING_FEES, to_money
 from tradejournal.pg import accounts, importer
 
 DETAILS = {
@@ -218,10 +218,13 @@ def test_an_account_is_archived_with_an_outcome_that_fits_its_type_and_can_be_re
 
 @pytest.fixture
 def traded(db, alice):
-    """An account with the sample export imported at $4.00 a contract (8 trades, 50 contracts, net 835.00)."""
+    """An account with the sample export imported at $4.00 a contract (8 trades, 50 contracts, net 835.00). The starting
+    fees are removed first, so $4.00 is the only rate."""
     client = api(db, alice)
     account = make(client)
     with db.tenant_session(alice) as conn:
+        for root in STARTING_FEES:
+            accounts.remove_fee(conn, account["id"], root)
         accounts.set_fee(conn, account["id"], "*", Decimal("4.00"))
         importer.import_files(conn, account["id"], [(SAMPLE, fixture_bytes(SAMPLE))])
     return client, account["id"]
@@ -247,6 +250,16 @@ def test_fees_are_listed_as_written_and_changing_one_recalculates_the_stored_tra
         assert Decimal(trade["fees"]) == to_money(trade["total_qty"] * rate), trade["symbol_root"]
     gone = client.delete(f"/api/v1/accounts/{account_id}/fees/{root}")
     assert gone.json() == {"*": "1.00"} and net(client) == "985.00"
+
+
+def test_a_new_account_starts_with_the_fees_for_the_six_most_traded_contracts(db, alice):
+    client = api(db, alice)
+    account_id = make(client)["id"]
+    expected = {"ES": "3.16", "GC": "3.70", "MES": "1.10", "MGC": "1.80", "MNQ": "1.10", "NQ": "3.16"}
+    assert client.get(f"/api/v1/accounts/{account_id}/fees").json() == expected
+    # They are ordinary fees: the trader can change or remove each one.
+    assert client.put(f"/api/v1/accounts/{account_id}/fees/NQ", json={"rate": "2.20"}).json()["NQ"] == "2.20"
+    assert "GC" not in client.delete(f"/api/v1/accounts/{account_id}/fees/GC").json()
 
 
 @pytest.mark.parametrize(
@@ -345,7 +358,8 @@ def test_nobody_can_read_or_change_another_persons_account(db, alice, bob):
     assert names(as_bob) == []
     after = api(db, alice).get("/api/v1/accounts").json()[0]
     assert after["name"] == "Apex 11" and after["profit_target"] is None and after["outcome"] is None
-    assert api(db, alice).get(f"{base}/fees").json() == {"*": "4.00"}
+    unchanged = {"*": "4.00", **{root: format(rate, "f") for root, rate in STARTING_FEES.items()}}
+    assert api(db, alice).get(f"{base}/fees").json() == unchanged
 
 
 def test_a_change_without_the_csrf_token_adds_nothing(db, alice):

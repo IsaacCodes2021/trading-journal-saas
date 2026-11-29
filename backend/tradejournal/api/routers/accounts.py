@@ -74,8 +74,8 @@ def get_business_totals(tenant: TenantDep) -> BusinessTotalsOut:
 
 @router.post("/accounts", response_model=AccountOut, status_code=201)
 def create_account(body: NewAccountIn, tenant: WriteTenantDep) -> AccountOut:
-    """A new account with no rules and no fees yet (set those next). The purchase date is required: it decides which
-    version of the firm's rules applies."""
+    """A new account with no rules yet (set those next) and the starting fees for ES, MES, NQ, MNQ, GC and MGC, which
+    the trader can change. The purchase date is required: it decides which version of the firm's rules applies."""
     with refusals(what="account", duplicate=_DUPLICATE), tenant.session() as conn:
         created = pg_accounts.create_account(
             conn,
@@ -87,6 +87,7 @@ def create_account(body: NewAccountIn, tenant: WriteTenantDep) -> AccountOut:
             purchase_date=body.purchase_date,
             phase=body.phase,
         )
+        pg_accounts.set_starting_fees(conn, created.id)
     return account_out(created)
 
 
