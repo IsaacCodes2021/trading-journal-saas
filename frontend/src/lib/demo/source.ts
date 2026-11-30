@@ -18,6 +18,7 @@ import type {
   TradesPage,
   TradesQuery,
 } from '../data/model'
+import { ImportRefused } from '../data/model'
 import type { Filters } from '../filters'
 import { SAMPLE_ACCOUNTS, SAMPLE_TRADES, fillPairsFor, pointsFor } from './generate'
 import * as accounts from './accounts'
@@ -232,6 +233,10 @@ export const demoSource: DataSource = {
     Promise.resolve(options?.includeArchived ? accounts.allAccountRefs() : accounts.activeAccountRefs()),
   previewImport: (accountId, files, platform) => imports.previewImport(accountId, files, platform),
   commitImport: (accountId, files, platform) => imports.commitImport(accountId, files, platform),
+  // The sample journal reads Tradovate files only, so it never reaches the all-accounts import.
+  matchLogAccounts: () => Promise.reject(new ImportRefused(imports.SIGN_UP_FOR_ROUND_TURN_MONITOR)),
+  previewLogBatch: () => Promise.reject(new ImportRefused(imports.SIGN_UP_FOR_ROUND_TURN_MONITOR)),
+  commitLogBatch: () => Promise.reject(new ImportRefused(imports.SIGN_UP_FOR_ROUND_TURN_MONITOR)),
   imports: () => Promise.resolve(imports.listImports()),
   undoPreview: (importId) => run(() => imports.undoPreview(importId)),
   undoImport: (importId) => run(() => imports.undoImport(importId)),

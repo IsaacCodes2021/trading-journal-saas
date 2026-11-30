@@ -12,6 +12,7 @@ import { AddAccountDialog } from '../accounts/AccountDialogs'
 import { CopyTradingSection } from './CopyTradingSection'
 import { ImportSourceDialog } from './ImportSourceDialog'
 import { LogAccountPicker } from './LogAccountPicker'
+import { batchImportedText, LogBatchSection } from './LogBatchSection'
 import { PreviewSection } from './PreviewSection'
 
 function kilobytes(bytes: number): string {
@@ -85,6 +86,9 @@ export function ImportWorkspace({
   const [asking, setAsking] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [adding, setAdding] = useState(false)
+  // A Round Turn Monitor file of several real NinjaTrader accounts is imported all at once (`LogBatchSection`), unless
+  // the trader asks to import one account into the account picked above, as before.
+  const [single, setSingle] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const picking = useRef<{ platform: Platform; more: boolean } | null>(null)
 
@@ -104,6 +108,7 @@ export function ImportWorkspace({
     setFiles(next)
     setSentAs(platform)
     setSentLogAccount(logAccount)
+    if (next !== files) setSingle(false) // new files: the all-accounts import again, when they hold several
     commit.reset()
     preview.mutate({ accountId: id, files: next, platform, logAccount })
   }
@@ -163,6 +168,11 @@ export function ImportWorkspace({
     onNotice(null)
     read([...event.dataTransfer.files], 'auto')
   }
+
+  // Several real NinjaTrader accounts (Sim101 and other practice accounts aside): each goes into its own account. One
+  // real account (with or without Sim101) keeps the one-account import (decision A3).
+  const realLogAccounts = data?.log_accounts.filter((a) => !a.practice).length ?? 0
+  const batch = data?.platform === 'round_turn_monitor' && realLogAccounts > 1 && !single && files.length > 0
 
   const totalBytes = files.reduce((sum, file) => sum + file.size, 0)
   return (
@@ -276,7 +286,33 @@ export function ImportWorkspace({
           </Button>
         </Card>
       ) : null}
-      {data?.fatal && data.log_accounts.length > 0 && accountId !== null ? (
+      {batch ? (
+        <LogBatchSection
+          files={files}
+          onCancel={clear}
+          onSingle={() => setSingle(true)}
+          onImported={(done) => {
+            onNotice(batchImportedText(done))
+            setFiles([])
+            preview.reset()
+            const [first] = done.accounts
+            if (first?.import_id) {
+              // The first-run setup is told an import happened; its last step names the first account.
+              onImported?.({
+                id: first.import_id,
+                platform: 'round_turn_monitor',
+                imported_at: new Date().toISOString(),
+                file_name: done.file_name,
+                account: first.account,
+                rows_added: done.accounts.reduce((sum, a) => sum + a.rows_added, 0),
+                trades_built: done.accounts.reduce((sum, a) => sum + a.trades_built, 0),
+                undone_at: null,
+              })
+            }
+          }}
+        />
+      ) : null}
+      {!batch && data?.fatal && data.log_accounts.length > 0 && accountId !== null ? (
         // The log holds several NinjaTrader accounts and none could be picked for this one: the trader chooses.
         <LogAccountPicker
           accounts={data.log_accounts}
@@ -315,7 +351,7 @@ export function ImportWorkspace({
           <p className="m-0 font-semibold text-neg">{messageOf(commit.error)}</p>
         </Card>
       ) : null}
-      {data && !data.fatal && data.log_accounts.length > 1 && files.length > 0 ? (
+      {!batch && data && !data.fatal && data.log_accounts.length > 1 && files.length > 0 ? (
         <LogAccountPicker
           accounts={data.log_accounts}
           chosen={data.log_account}
@@ -323,7 +359,7 @@ export function ImportWorkspace({
           onChoose={(name) => read(files, sentAs, { logAccount: name })}
         />
       ) : null}
-      {data && !data.fatal && files.length > 0 && accountId !== null ? (
+      {!batch && data && !data.fatal && files.length > 0 && accountId !== null ? (
         <PreviewSection
           preview={data}
           accountId={accountId}

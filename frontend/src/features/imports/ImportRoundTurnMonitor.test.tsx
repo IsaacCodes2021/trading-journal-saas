@@ -192,13 +192,23 @@ describe("the log's preview", () => {
     expect(commit).toHaveBeenCalledWith(1, [expect.any(File)], 'round_turn_monitor', 'Sim101')
   })
 
-  it('asks which account when the log has several real ones, instead of showing an error', async () => {
+  it('asks which account when the trader imports one account of a log that has several real ones', async () => {
+    // Several real accounts open the all-accounts import (ImportRtmAllAccounts.test.tsx); this is its way back to one.
+    vi.spyOn(demoSource, 'matchLogAccounts').mockResolvedValue({
+      file_name: 'RoundTurnLog.csv',
+      file_count: 1,
+      fatal: null,
+      time_zone: 'America/Los_Angeles',
+      accounts: [],
+    })
     const second: LogAccount = { ...lucid, name: 'LFE0000000000002' }
     const question = 'This log has round turns from 3 accounts. Choose which one to import into this account.'
     const { user, spy } = await chooseLog(
       logPreview({ fatal: question, log_account: null, log_accounts: [lucid, second, sim], rows: [] }),
       logPreview({ log_accounts: [lucid, second, sim], log_account: 'LFE0000000000002' }),
     )
+    const all = await screen.findByRole('region', { name: 'NinjaTrader accounts' })
+    await user.click(within(all).getByRole('button', { name: 'Import one account only' }))
     const picker = await screen.findByRole('region', { name: 'NinjaTrader account' })
     expect(picker).toHaveTextContent(question)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()

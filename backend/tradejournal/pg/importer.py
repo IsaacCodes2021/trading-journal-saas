@@ -16,8 +16,9 @@ from __future__ import annotations
 
 import hashlib
 from collections import Counter, defaultdict
-from collections.abc import Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from datetime import date
 from decimal import Decimal
 
 import psycopg
@@ -29,8 +30,9 @@ from ..parser import parse_performance_csv
 from ..platforms import other, round_turn_monitor, tradesea
 from ..platforms.detect import OTHER, PLATFORMS, ROUND_TURN_MONITOR, TRADESEA, TRADOVATE
 from ..symbols import parse_symbol
-from . import executions, store, usage
-from .accounts import get_account
+from ..timeutil import zone
+from . import account_links, executions, store, usage
+from .accounts import get_account, list_accounts
 from .settings import effective_csv_timezone
 
 # Platforms whose rows are stored as orders (`executions`), and the source each one's orders and imports are stored under.
@@ -198,9 +200,11 @@ def _import_log_files(
     files: Sequence[tuple[str, bytes]],
     tz_name: str,
     log_account: str | None,
+    log: round_turn_monitor.LogRead | None = None,
 ) -> FileImportReport:
-    """The Round Turn Monitor: one account's round turns from a log that holds every account's, as orders."""
-    log = round_turn_monitor.read_log_files(files, tz_name)
+    """The Round Turn Monitor: one account's round turns from a log that holds every account's, as orders. `log` is the
+    files already read (an all-accounts import reads them once for every account)."""
+    log = log or round_turn_monitor.read_log_files(files, tz_name)
     if log.fatal:
         return FileImportReport(filename=_names(files), platform=ROUND_TURN_MONITOR, fatal=log.fatal, time_zone=tz_name)
     accounts = log_accounts(conn, account_id, log)
@@ -271,6 +275,131 @@ def default_log_account(accounts: Sequence[LogAccount]) -> str | None:
     if not real and len(accounts) == 1:
         return accounts[0].name
     return None
+
+
+MATCH_LINKED = "linked"  # a link the trader saved before (`account_links`)
+MATCH_FOUND = "found"  # the Roundturn account that already holds this account's round turns
+MATCH_NAME = "name"  # a Roundturn account with the same name, ignoring case and spaces
+NO_ACCOUNTS_CHOSEN = "choose at least one NinjaTrader account to import"
+NOT_IN_FILE = "this file has no round turns from the account {name}"
+
+
+@dataclass(frozen=True)
+class LogMatch:
+    """One NinjaTrader account of a Round Turn Monitor file, and the Roundturn account it most likely goes into."""
+
+    name: str
+    round_turns: int
+    practice: bool
+    first_day: date | None  # the trading days of its round turns, in the CSV time zone setting
+    last_day: date | None
+    net: Decimal  # the file's own net result (gross less its commission)
+    account_id: int | None  # the suggestion; None: no match, a new account or a choice
+    how: str | None  # MATCH_LINKED, MATCH_FOUND or MATCH_NAME
+
+
+@dataclass
+class LogBatch:
+    """An all-accounts import: the file read once, then one report per NinjaTrader account chosen."""
+
+    fatal: str | None = None
+    time_zone: str = ""
+    # (NinjaTrader name, Roundturn account id, report), in the file's order
+    reports: list[tuple[str, int, FileImportReport]] = field(default_factory=list)
+
+
+def match_log_accounts(
+    conn: psycopg.Connection, files: Sequence[tuple[str, bytes]]
+) -> tuple[round_turn_monitor.LogRead, list[LogMatch], str]:
+    """Every NinjaTrader account in the files, each with the Roundturn account it most likely goes into: a saved link,
+    else the account that already holds its round turns, else an account of the same name. Changes nothing."""
+    tz_name = effective_csv_timezone(conn)
+    log = round_turn_monitor.read_log_files(files, tz_name)
+    if log.fatal:
+        return log, [], tz_name
+    saved = account_links.links(conn, account_links.ROUND_TURN_MONITOR)
+    owner = {turn.entry.ref: turn.account for turn in log.round_turns}
+    holders: dict[str, Counter[int]] = defaultdict(Counter)
+    for row in conn.execute(
+        "SELECT ref, account_id FROM executions WHERE source = %s AND ref = ANY(%s::text[])",
+        (round_turn_monitor.SOURCE, list(owner)),
+    ):
+        holders[owner[row["ref"]]][row["account_id"]] += 1
+    by_name: dict[str, int] = {}
+    for account in sorted(list_accounts(conn), key=lambda account: account.archived):  # active first: they win a tie
+        by_name.setdefault(_plain(account.name), account.id)
+
+    zone_of = zone(tz_name)
+    matches = []
+    for name, count in log.accounts().items():
+        turns = [turn for turn in log.round_turns if turn.account == name]
+        days = sorted(turn.entry.executed_at.astimezone(zone_of).date() for turn in turns)
+        net = sum((turn.gross - (turn.commission or finance.ZERO) for turn in turns), finance.ZERO)
+        if name in saved:
+            account_id, how = saved[name], MATCH_LINKED
+        elif holders[name]:
+            account_id, how = holders[name].most_common(1)[0][0], MATCH_FOUND
+        elif _plain(name) in by_name:
+            account_id, how = by_name[_plain(name)], MATCH_NAME
+        else:
+            account_id, how = None, None
+        matches.append(
+            LogMatch(
+                name=name,
+                round_turns=count,
+                practice=round_turn_monitor.is_practice(name),
+                first_day=days[0] if days else None,
+                last_day=days[-1] if days else None,
+                net=net,
+                account_id=account_id,
+                how=how,
+            )
+        )
+    return log, sorted(matches, key=lambda match: match.practice), tz_name  # stable: the file's order within each kind
+
+
+def import_log_batch(
+    conn: psycopg.Connection,
+    files: Sequence[tuple[str, bytes]],
+    chosen: Mapping[str, int],
+    *,
+    dry_run: bool = False,
+) -> LogBatch:
+    """Import each chosen NinjaTrader account of a Round Turn Monitor file into its Roundturn account, as one atomic
+    operation: one import record per account (so each can be undone on its own), and the links kept for the next file.
+    `dry_run` does it all and rolls it back, so a preview is what the import would do."""
+    if not chosen:
+        raise ValueError(NO_ACCOUNTS_CHOSEN)
+    store.lock_user(conn)
+    for account_id in set(chosen.values()):
+        get_account(conn, account_id)  # someone else's account, or a missing one: LookupError
+    tz_name = effective_csv_timezone(conn)
+    log = round_turn_monitor.read_log_files(files, tz_name)
+    if log.fatal:
+        return LogBatch(fatal=log.fatal, time_zone=tz_name)
+    in_file = log.accounts()
+    for name in chosen:
+        if name not in in_file:
+            raise ValueError(NOT_IN_FILE.format(name=name))
+    batch = LogBatch(time_zone=tz_name)
+    with conn.transaction():
+        for name in in_file:  # the file's order
+            if name in chosen:
+                report = _import_log_files(conn, chosen[name], files, tz_name, name, log)
+                batch.reports.append((name, chosen[name], report))
+        account_links.save(conn, chosen, account_links.ROUND_TURN_MONITOR)
+        usage.refresh(conn)
+        if dry_run:
+            raise psycopg.Rollback
+    if dry_run:
+        for _, _, report in batch.reports:
+            report.import_id = None
+    return batch
+
+
+def _plain(name: str) -> str:
+    """A name as compared for a match: no case, no spaces."""
+    return "".join(name.split()).casefold()
 
 
 def _import_order_files(

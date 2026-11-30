@@ -3,7 +3,7 @@ import type { components } from '../api/schema'
 import type { Filters } from '../filters'
 import { monthRange } from '../calendar'
 import { pluralize } from '../format'
-import { DAY_TRADES_LIMIT, type DataSource, type ScreenshotRef, type TradesQuery } from './model'
+import { DAY_TRADES_LIMIT, type BatchLink, type DataSource, type ScreenshotRef, type TradesQuery } from './model'
 
 /*
  * The data source that talks to the real API. Everything is connected.
@@ -23,6 +23,15 @@ function uploadForm(accountId: number, files: File[], platform: string, logAccou
   form.append('account_id', String(accountId))
   form.append('platform', platform)
   if (logAccount) form.append('log_account', logAccount)
+  for (const file of files) form.append('file', file)
+  return form
+}
+
+/** An all-accounts upload of the Round Turn Monitor's files: the files, and (for the preview and the import) which
+ * NinjaTrader account goes into which Roundturn account, as JSON. */
+function batchForm(files: File[], links?: readonly BatchLink[]): FormData {
+  const form = new FormData()
+  if (links) form.append('links', JSON.stringify(links))
   for (const file of files) form.append('file', file)
   return form
 }
@@ -231,6 +240,27 @@ export const apiSource: DataSource = {
       api.POST('/api/v1/imports', {
         body: { account_id: accountId, platform, log_account: logAccount ?? null, file: files as unknown as string[] },
         bodySerializer: () => uploadForm(accountId, files, platform, logAccount),
+      }),
+    ),
+  matchLogAccounts: (files) =>
+    unwrap(
+      api.POST('/api/v1/imports/round-turn-monitor/accounts', {
+        body: { file: files as unknown as string[] },
+        bodySerializer: () => batchForm(files),
+      }),
+    ),
+  previewLogBatch: (files, links) =>
+    unwrap(
+      api.POST('/api/v1/imports/round-turn-monitor/batch-preview', {
+        body: { file: files as unknown as string[], links: JSON.stringify(links) },
+        bodySerializer: () => batchForm(files, links),
+      }),
+    ),
+  commitLogBatch: (files, links) =>
+    unwrap(
+      api.POST('/api/v1/imports/round-turn-monitor/batch', {
+        body: { file: files as unknown as string[], links: JSON.stringify(links) },
+        bodySerializer: () => batchForm(files, links),
       }),
     ),
   imports: (signal) => unwrap(api.GET('/api/v1/imports', { signal })),

@@ -4,6 +4,7 @@ import type {
   AccountDetail,
   AccountDetailsInput,
   AccountRulesInput,
+  BatchLink,
   ArchiveInput,
   DataSource,
   ImportPlatform,
@@ -299,6 +300,45 @@ export function useCommitImport() {
       platform: Platform
       logAccount?: string | null
     }) => source.commitImport(accountId, files, platform, logAccount),
+    onSuccess: () =>
+      Promise.all(
+        ['imports', 'trades', 'trade', 'dashboard', 'filter-options', 'account-overviews', 'accounts-overview'].map(
+          (key) => queryClient.invalidateQueries({ queryKey: [key] }),
+        ),
+      ),
+  })
+}
+
+/** A Round Turn Monitor file of several NinjaTrader accounts: each one with the Roundturn account it likely goes into.
+ * A query, not a mutation, so one reading of the files is one request (the server lets one import run at a time), and
+ * never kept once the page is done with it: the suggestions change as soon as an import saves its links. */
+export function useMatchLogAccounts(files: readonly File[]) {
+  const source = useDataSource()
+  const key = files.map((file) => `${file.name}|${file.size}|${file.lastModified}`)
+  return useQuery({
+    queryKey: ['log-matches', source.label, key],
+    queryFn: () => source.matchLogAccounts([...files]),
+    enabled: files.length > 0,
+    retry: false,
+    staleTime: Infinity,
+    gcTime: 0,
+  })
+}
+
+/** What importing the chosen NinjaTrader accounts would do. Nothing is saved. */
+export function usePreviewLogBatch() {
+  const source = useDataSource()
+  return useMutation({
+    mutationFn: ({ files, links }: { files: File[]; links: BatchLink[] }) => source.previewLogBatch(files, links),
+  })
+}
+
+/** Imports the chosen NinjaTrader accounts, one import each, and keeps the choices for the next file. */
+export function useCommitLogBatch() {
+  const source = useDataSource()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ files, links }: { files: File[]; links: BatchLink[] }) => source.commitLogBatch(files, links),
     onSuccess: () =>
       Promise.all(
         ['imports', 'trades', 'trade', 'dashboard', 'filter-options', 'account-overviews', 'accounts-overview'].map(

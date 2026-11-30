@@ -191,7 +191,7 @@ reading source (you would be reading the mutant).
 **Deploy path:** a merge to `main` deploys the web service on its own. The new image stays **out of traffic until the database
 has its migrations** (the health check is `/readyz`, which compares the schema version). Migrations are never run by the app:
 the owner or a session runs `python -m tradejournal.pg.migrate` as the schema owner (`TJ_OWNER_URL`, from the git-ignored
-`backend/.env.hosted`, using the *external* database host from a PC). The next migration number is **0027** (0026, copy-trading groups, is on its branch and not yet applied). In
+`backend/.env.hosted`, using the *external* database host from a PC). The next migration number is **0028** (0027, account links for the Round Turn Monitor's all-accounts import, is on branch `app/rtm-all-accounts-import` and not yet applied). In
 `.env.hosted` the owner, admin, sweep and webhook addresses are **commented-out lines** (`# TJ_OWNER_URL=...`), so a search for
 `^TJ_` misses them: load the value in a small script that sets the environment and runs the module, never on a command line
 or printed.

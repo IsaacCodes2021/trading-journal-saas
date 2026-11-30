@@ -10,6 +10,7 @@ from decimal import Decimal
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from pydantic import TypeAdapter, ValidationError
 
 from ... import finance
 from ...auth.iphash import hash_ip
@@ -35,11 +36,16 @@ from ..deps import (
 from ..refusals import refusals, sentence
 from ..schemas import Problem
 from ..schemas.imports import (
+    BatchAccountOut,
+    BatchImportOut,
+    BatchLinkIn,
     CommissionCheckOut,
     ImportIssueOut,
     ImportPreviewOut,
     ImportRecordOut,
     LogAccountOut,
+    LogMatchesOut,
+    LogMatchOut,
     OpenPositionOut,
     PreviewRowOut,
     UndoPreviewOut,
@@ -340,6 +346,147 @@ def import_file(
         meta={"import_id": row["id"], "rows_added": row["rows_added"], "trades_built": row["trades_affected"]},
     )
     return _record(row)
+
+
+# ---- the Round Turn Monitor's all-accounts file (docs/design/rtm-all-accounts-import-plan.md) ------------------------
+
+MAX_BATCH_ACCOUNTS = 100  # far more NinjaTrader accounts than one trader's file holds (and twice the account limit)
+# The NinjaTrader accounts chosen and the Roundturn account each goes into, as a JSON list of BatchLinkIn.
+LinksField = Annotated[str, Form(min_length=2, max_length=40_000)]
+_LINKS = TypeAdapter(list[BatchLinkIn])
+
+
+def _rtm_files(file: list[UploadFile]) -> list[tuple[str, bytes]]:
+    """The files, refused in words unless they are the Round Turn Monitor's."""
+    files = _read(file)
+    _, _, _, problem = _resolve(detect.ROUND_TURN_MONITOR, files)
+    if problem is not None:
+        raise HTTPException(422, sentence(problem))
+    return files
+
+
+def _links(links: str) -> dict[str, int]:
+    try:
+        chosen = _LINKS.validate_json(links)
+    except ValidationError:
+        raise HTTPException(422, "The accounts chosen could not be read. Reload the page and try again.") from None
+    if len(chosen) > MAX_BATCH_ACCOUNTS:
+        raise HTTPException(422, f"Choose at most {MAX_BATCH_ACCOUNTS} accounts at a time.")
+    names = [link.log_account for link in chosen]
+    if len(set(names)) != len(names):
+        raise HTTPException(422, "Each NinjaTrader account can go into one Roundturn account only.")
+    return {link.log_account: link.account_id for link in chosen}
+
+
+def _batch(files: list[tuple[str, bytes]], chosen: dict[str, int], tenant: WriteTenantDep, *, dry_run: bool):
+    """Run the all-accounts import (or its preview) and build the answer."""
+    with refusals(what="account"), tenant.session(statement_timeout_ms=HEAVY) as conn:
+        batch = pg_importer.import_log_batch(conn, files, chosen, dry_run=dry_run)
+        if batch.fatal:
+            raise HTTPException(422, sentence(batch.fatal))
+        accounts = {account_id: pg_accounts.get_account(conn, account_id) for account_id in set(chosen.values())}
+        schedules = {account_id: pg_accounts.fee_schedule(conn, account_id) for account_id in accounts}
+    out = []
+    for name, account_id, report in batch.reports:
+        account = accounts[account_id]
+        out.append(
+            BatchAccountOut(
+                log_account=name,
+                account=AccountRefOut(
+                    id=account.id, name=account.name, firm=account.firm, account_type=account.account_type
+                ),
+                import_id=report.import_id,
+                rows_parsed=report.rows_parsed,
+                rows_added=report.rows_added,
+                duplicates=report.duplicates,
+                duplicates_in_file=report.duplicates_in_file,
+                errors=[ImportIssueOut(line=e.line, message=e.message) for e in report.errors],
+                warnings=[ImportIssueOut(line=w.line, message=w.message) for w in report.warnings],
+                trades_built=report.trades_built,
+                trades_changed=report.trades_extended + report.trades_merged,
+                trades_removed=report.trades_removed,
+                file_commission=None if report.file_commission is None else finance.to_money(report.file_commission),
+                commissions=_commission_checks(report, schedules[account_id]),
+            )
+        )
+    return BatchImportOut(
+        dry_run=dry_run, file_name=", ".join(name for name, _ in files)[:500], time_zone=batch.time_zone, accounts=out
+    )
+
+
+@router.post(
+    "/imports/round-turn-monitor/accounts",
+    response_model=LogMatchesOut,
+    dependencies=[limited_per_person(lambda limits: limits.import_preview), ImportSlot],
+)
+def match_log_accounts(file: FilesField, tenant: WriteTenantDep) -> LogMatchesOut:
+    """Every NinjaTrader account in a Round Turn Monitor file (its log, or the add-on's all-accounts Export), each with
+    the Roundturn account it most likely goes into: a link saved by an earlier import, else the account that already
+    holds its round turns, else an account of the same name. Nothing is saved."""
+    files = _rtm_files(file)
+    with tenant.session(statement_timeout_ms=HEAVY) as conn:
+        log, matches, tz_name = pg_importer.match_log_accounts(conn, files)
+    return LogMatchesOut(
+        file_name=", ".join(name for name, _ in files)[:500],
+        file_count=len(files),
+        fatal=None if log.fatal is None else sentence(log.fatal),
+        time_zone=tz_name,
+        accounts=[
+            LogMatchOut(
+                name=m.name,
+                round_turns=m.round_turns,
+                practice=m.practice,
+                first_day=m.first_day,
+                last_day=m.last_day,
+                net=finance.to_money(m.net),
+                account_id=m.account_id,
+                how=m.how,  # type: ignore[arg-type]  # one of the MATCH_* words
+            )
+            for m in matches
+        ],
+    )
+
+
+@router.post(
+    "/imports/round-turn-monitor/batch-preview",
+    response_model=BatchImportOut,
+    dependencies=[limited_per_person(lambda limits: limits.import_preview), ImportSlot],
+)
+def preview_log_batch(file: FilesField, links: LinksField, tenant: WriteTenantDep) -> BatchImportOut:
+    """What importing each chosen NinjaTrader account into its Roundturn account would do. Nothing is saved (the import
+    runs inside a transaction that is rolled back)."""
+    return _batch(_rtm_files(file), _links(links), tenant, dry_run=True)
+
+
+@router.post(
+    "/imports/round-turn-monitor/batch",
+    response_model=BatchImportOut,
+    status_code=201,
+    dependencies=[limited_per_person(lambda limits: limits.import_commit), ImportSlot],
+)
+def import_log_batch(
+    file: FilesField,
+    links: LinksField,
+    request: Request,
+    tenant: WriteTenantDep,
+    services: ServicesDep,
+    config: ConfigDep,
+) -> BatchImportOut:
+    """Import each chosen NinjaTrader account into its Roundturn account, all or nothing: one import per account (each
+    can be undone on its own), and the choices kept, so the next file matches on its own."""
+    done = _batch(_rtm_files(file), _links(links), tenant, dry_run=False)
+    for account in done.accounts:
+        services.audit.record(  # counts only, never the file's name or anything in it
+            tenant.user_id,
+            "import",
+            ip_hash=_ip(request, config),
+            meta={
+                "import_id": account.import_id,
+                "rows_added": account.rows_added,
+                "trades_built": account.trades_built,
+            },
+        )
+    return done
 
 
 @router.get("/imports", response_model=list[ImportRecordOut])
