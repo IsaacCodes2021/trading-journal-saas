@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { FilterBar } from '../../components/FilterBar'
 import { TradeAccount } from '../../components/TradeAccount'
+import { rowLinkProps } from '../../components/rowLink'
 import { Button, Card, Chip, DirectionBadge, Pnl, Spinner } from '../../components/ui/primitives'
 import type { TradeRow, TradeSortField } from '../../lib/data/model'
 import { useFilterOptions, useTrades } from '../../lib/data/queries'
@@ -176,7 +177,7 @@ export function TradeLogPage({
               </thead>
               <tbody>
                 {data.items.map((trade) => (
-                  <tr key={trade.id} className="hover:bg-raised">
+                  <tr key={trade.id} className="cursor-pointer hover:bg-raised" {...rowLinkProps()}>
                     <td className={cx(cell, 'num')}>
                       <Link
                         to="/trades/$tradeId"

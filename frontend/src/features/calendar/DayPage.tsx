@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { TradeAccount } from '../../components/TradeAccount'
+import { rowLinkProps } from '../../components/rowLink'
 import { useState } from 'react'
 import { EquityChart } from '../../components/charts/EquityCharts'
 import { FilterBar } from '../../components/FilterBar'
@@ -76,7 +77,7 @@ function DayTrades({ trades, total, timeZone }: { trades: TradeRow[]; total: num
           </thead>
           <tbody>
             {trades.map((trade) => (
-              <tr key={trade.id} className="hover:bg-raised">
+              <tr key={trade.id} className="cursor-pointer hover:bg-raised" {...rowLinkProps()}>
                 <td className={cx(cell, 'num')}>
                   <Link
                     to="/trades/$tradeId"
