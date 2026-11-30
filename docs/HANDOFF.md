@@ -42,7 +42,7 @@ home or postal address published anywhere.
 | Piece | Where | Notes |
 |---|---|---|
 | App (API and React front end, one container) | https://app.roundturn.app, Render web service `roundturn` | Oregon, plan `0.5c-512mb`, deploys every commit to `main`, health check `/readyz` |
-| Database | Render Postgres 18 `roundturn-db`, Oregon | forced row-level security, six roles, migrations 0001 to 0025 applied (0020 to 0022, promo codes and billing, on 2026-10-16; 0023, the Stripe provider, on 2026-10-24; 0024, usernames, on 2026-11-16; 0025, TradeSea orders, on 2026-11-18) |
+| Database | Render Postgres 18 `roundturn-db`, Oregon | forced row-level security, six roles, migrations 0001 to 0027 applied (0020 to 0022, promo codes and billing, on 2026-10-16; 0023, the Stripe provider, on 2026-10-24; 0024, usernames, on 2026-11-16; 0025, TradeSea orders, on 2026-11-18; 0026, copy-trading groups, with PR 195; 0027, account links, on 2026-11-30) |
 | Sign-in | Kinde, custom domain `auth.roundturn.app` | OIDC with PKCE; custom screens come from `kinde/` in this repo |
 | Screenshots | Cloudflare R2 bucket `roundturn-screenshots` (private) | read back through the server; no versioning |
 | Screenshot copy | R2 bucket `roundturn-screenshots-backup` | daily job, keeps a deleted picture 30 days |
@@ -75,6 +75,10 @@ owner's NinjaTrader 8 add-on (`RoundTurnLog.csv`, 22 columns, one row per round 
 Each round turn is stored as two orders (entry and exit) in `executions` with source `round_turn_monitor_log`, so it uses
 TradeSea's engine: choosing the same growing log again adds only new round turns, and undo works the same. One NinjaTrader
 account per import, picked in the preview (`log_account`); Sim101 is never picked over a real account. No migration.
+**All-accounts files** (PR 198, live 2026-11-30; plan `docs/design/rtm-all-accounts-import-plan.md`): a file with more
+than one real NinjaTrader account opens a match table, one row per account, and imports them all at once (one import
+record each, so each can be undone). The links are saved in `account_links` (migration 0027), and a user may have at
+most 50 active accounts.
 **The add-on's Export button** (owner's decision, 2026-11-19): once the add-on is updated, its Export file has the log's
 22 columns for one trading day, so Roundturn reads it as a log, and a round turn in both files gets the same reference
 and is imported once. An Export file from the older add-on (15 columns, no contract or commission) is refused with "Update
@@ -100,7 +104,7 @@ worked out when trades are read (`pg/queries.py`, `load_trades`), from a dated m
 migration 0026: `copy_groups`, `copy_group_membership_events`). No trade, fill pair or import row is ever written for a
 follower. Every total (dashboard, reports, calendar, Accounts tab, rules, share cards) counts a follower's copies as its
 own trades; only the trade log shows a copied trade once, under the group's name. Membership changes are dated today or
-later. Built on branch `app/copy-trading-groups`; migration 0026 is not applied in production.
+later. Merged in PR 195; migration 0026 is applied in production.
 
 **The docs on the marketing site** (`site/public/docs/`). The export guides below went live on 2026-11-19 (PR 185), with
 marked-up screenshots of Roundturn's own Import dialog and preview and of TradeSea's Orders list. Branch
@@ -191,7 +195,7 @@ reading source (you would be reading the mutant).
 **Deploy path:** a merge to `main` deploys the web service on its own. The new image stays **out of traffic until the database
 has its migrations** (the health check is `/readyz`, which compares the schema version). Migrations are never run by the app:
 the owner or a session runs `python -m tradejournal.pg.migrate` as the schema owner (`TJ_OWNER_URL`, from the git-ignored
-`backend/.env.hosted`, using the *external* database host from a PC). The next migration number is **0028** (0027, account links for the Round Turn Monitor's all-accounts import, is on branch `app/rtm-all-accounts-import` and not yet applied). In
+`backend/.env.hosted`, using the *external* database host from a PC). The next migration number is **0028** (0027, account links for the Round Turn Monitor's all-accounts import, was applied on 2026-11-30 before PR 198 was merged). In
 `.env.hosted` the owner, admin, sweep and webhook addresses are **commented-out lines** (`# TJ_OWNER_URL=...`), so a search for
 `^TJ_` misses them: load the value in a small script that sets the environment and runs the module, never on a command line
 or printed.
