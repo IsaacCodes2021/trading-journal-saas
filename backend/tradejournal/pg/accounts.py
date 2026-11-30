@@ -28,6 +28,30 @@ from ..accounts import (
 from ..finance import DEFAULT_FEE_KEY, STARTING_FEES, ZERO, to_money
 from . import usage
 
+# The most active (not archived) accounts one trader may have (owner's decision A4, 2026-11-30,
+# docs/design/rtm-all-accounts-import-plan.md). Archived accounts do not count.
+MAX_ACTIVE_ACCOUNTS = 50
+LIMIT_REACHED = (
+    f"you already have {MAX_ACTIVE_ACCOUNTS} active accounts, the most allowed. Archive one you no longer trade, "
+    "then try again"
+)
+
+
+def active_account_count(conn: psycopg.Connection) -> int:
+    return conn.execute("SELECT count(*) AS n FROM accounts WHERE outcome IS NULL").fetchone()["n"]
+
+
+# Advisory lock class: one account added or restored at a time per user (7_283_002 to 7_283_004 are taken).
+ACCOUNT_LOCK_CLASS = 7_283_005
+
+
+def _check_room(conn: psycopg.Connection, adding: int = 1) -> None:
+    """Refuse an account that would take the trader past the limit. A lock held to the end of the transaction makes two
+    requests at once take turns instead of both passing the count."""
+    conn.execute("SELECT pg_advisory_xact_lock(%s, hashtext(app_user_id()::text))", (ACCOUNT_LOCK_CLASS,))
+    if active_account_count(conn) + adding > MAX_ACTIVE_ACCOUNTS:
+        raise ValueError(LIMIT_REACHED)
+
 
 def create_account(
     conn: psycopg.Connection,
@@ -50,6 +74,7 @@ def create_account(
     if trailing_type is not None and trailing_type not in TRAILING_TYPES:
         raise ValueError(f"trailing type must be one of {', '.join(TRAILING_TYPES)}")
     stored_phase = check_phase(account_type, phase)
+    _check_room(conn)
     row = conn.execute(
         """INSERT INTO accounts (name, firm, account_type, account_size, starting_balance,
                max_drawdown, trailing_type, trail_lock_enabled, trail_lock_level,
@@ -182,8 +207,9 @@ def archive_account(
 
 
 def restore_account(conn: psycopg.Connection, account_id: int) -> Account:
-    """Make an archived account active again."""
-    get_account(conn, account_id)
+    """Make an archived account active again, if the trader has room for one more active account."""
+    if get_account(conn, account_id).archived:
+        _check_room(conn)
     conn.execute("UPDATE accounts SET outcome = NULL, ended_on = NULL, archive_note = '' WHERE id = %s", (account_id,))
     return get_account(conn, account_id)
 

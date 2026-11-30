@@ -94,6 +94,11 @@ NAMES_NOTHING = {
     # The username is the signed-in person's own row in users (test_pg_usernames.py covers two people).
     ("PUT", "/api/v1/account/username"),
     ("POST", "/api/v1/account/username/skip"),
+    # The Round Turn Monitor's all-accounts import names its accounts inside the `links` JSON, which this suite cannot
+    # fill in: test_pg_rtm_all_accounts.py covers someone else's account (a 404, nothing imported, no link made).
+    ("POST", "/api/v1/imports/round-turn-monitor/accounts"),
+    ("POST", "/api/v1/imports/round-turn-monitor/batch-preview"),
+    ("POST", "/api/v1/imports/round-turn-monitor/batch"),
 }
 # Routes that name a session, which is not a journal row (see NOT_JOURNAL_ROWS).
 SESSION_ROUTES = {("DELETE", "/api/v1/sessions/{session_id}")}

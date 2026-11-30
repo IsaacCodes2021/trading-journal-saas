@@ -7,6 +7,8 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Literal
 
+from pydantic import Field
+
 from .base import ApiModel
 from .journal import AccountRefOut, RowId
 from .money import Money
@@ -135,3 +137,67 @@ class UndoPreviewOut(ApiModel):
     trades_removed: int
     trades_with_journal_removed: int  # removed trades that had notes, tags or screenshots
     trades_changed: int
+
+
+# ---- the Round Turn Monitor's all-accounts file (docs/design/rtm-all-accounts-import-plan.md) ------------------------
+
+MatchHow = Literal["linked", "found", "name"]
+
+
+class LogMatchOut(ApiModel):
+    """One NinjaTrader account in the file, and the Roundturn account it most likely goes into."""
+
+    name: str  # as NinjaTrader names it: the firm's account number, or Sim101
+    round_turns: int
+    practice: bool  # NinjaTrader's practice account (Sim101, Playback101): the page leaves it out unless chosen
+    first_day: date | None  # the trading days of its round turns
+    last_day: date | None
+    net: Money  # the file's own net result: gross less the file's commission
+    account_id: RowId | None  # the suggestion; None: no match yet
+    # Why: a link saved by an earlier import, the account that already holds its round turns, or the same name.
+    how: MatchHow | None
+
+
+class LogMatchesOut(ApiModel):
+    """Every NinjaTrader account in a Round Turn Monitor file, each with a suggested Roundturn account. Nothing saved."""
+
+    file_name: str
+    file_count: int
+    fatal: str | None  # the whole file was refused: a reason in words
+    time_zone: str  # the CSV time zone setting the times were read in
+    accounts: list[LogMatchOut]
+
+
+class BatchLinkIn(ApiModel):
+    """One NinjaTrader account of the file and the Roundturn account it goes into."""
+
+    log_account: str = Field(min_length=1, max_length=200)
+    account_id: RowId
+
+
+class BatchAccountOut(ApiModel):
+    """What importing one NinjaTrader account into its Roundturn account would do (preview) or did (import)."""
+
+    log_account: str
+    account: AccountRefOut
+    import_id: RowId | None  # None for a preview
+    rows_parsed: int
+    rows_added: int
+    duplicates: int  # already stored in this account
+    duplicates_in_file: int
+    errors: list[ImportIssueOut]
+    warnings: list[ImportIssueOut]
+    trades_built: int
+    trades_changed: int
+    trades_removed: int
+    file_commission: Money | None
+    commissions: list[CommissionCheckOut]  # the file's commission by contract, beside the account's fee setting
+
+
+class BatchImportOut(ApiModel):
+    """An all-accounts import: one entry per NinjaTrader account chosen, in the file's order."""
+
+    dry_run: bool
+    file_name: str
+    time_zone: str
+    accounts: list[BatchAccountOut]

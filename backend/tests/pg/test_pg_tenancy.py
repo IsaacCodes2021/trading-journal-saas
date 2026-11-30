@@ -14,7 +14,7 @@ import psycopg
 import pytest
 from pg_helpers import make_account, make_trades
 
-from tradejournal.pg import accounts, copy_groups, journal
+from tradejournal.pg import account_links, accounts, copy_groups, journal
 from tradejournal.pg.session import Database
 
 # Every table that carries a user_id. test_pg_schema checks this list against the catalog, so a new table that is
@@ -31,6 +31,7 @@ TENANT_TABLES = [
     "user_settings", "accounts", "fee_schedules", "imports", "trades", "fill_pairs", "import_fill_pairs",
     "tag_groups", "tags", "trade_tags", "day_notes", "screenshots", "account_ledger", "user_usage", "account_rules",
     "executions", "import_executions", "copy_groups", "copy_group_membership_events",
+    "account_links",
 ]  # fmt: skip
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 
@@ -80,6 +81,7 @@ def data(db, alice, tmp_path):
             follower_account_ids=[follower.id],
             acknowledged_at=datetime(2024, 1, 5, tzinfo=UTC),
         )
+        account_links.save(conn, {"LFE0000000000001": account.id})
         conn.execute("INSERT INTO day_notes (trade_date, notes) VALUES ('2024-01-05', 'a note')")
         conn.execute(
             "INSERT INTO account_ledger (account_id, kind, amount, entry_date) VALUES (%s, 'other_cost', 99, '2024-01-01')",

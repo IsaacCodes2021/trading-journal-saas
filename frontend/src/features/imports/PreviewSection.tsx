@@ -55,14 +55,14 @@ function byStatus(counts: Record<string, number>): string {
   return parts.length <= 1 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
 }
 
-function Note({ tone, children }: { tone?: 'warn'; children: ReactNode }) {
+export function Note({ tone, children }: { tone?: 'warn'; children: ReactNode }) {
   return (
     <li className={cx('flex flex-wrap items-center gap-x-3 gap-y-1.5', tone === 'warn' && 'text-warn')}>{children}</li>
   )
 }
 
 /** A contract whose commission in the files differs from the account's own setting, and a button to use the files'. */
-function CommissionNote({
+export function CommissionNote({
   check,
   log,
   file,

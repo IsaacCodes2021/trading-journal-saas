@@ -1545,6 +1545,145 @@
         "title": "AuditPageOut",
         "type": "object"
       },
+      "BatchAccountOut": {
+        "description": "What importing one NinjaTrader account into its Roundturn account would do (preview) or did (import).",
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/AccountRefOut"
+          },
+          "commissions": {
+            "items": {
+              "$ref": "#/components/schemas/CommissionCheckOut"
+            },
+            "title": "Commissions",
+            "type": "array"
+          },
+          "duplicates": {
+            "title": "Duplicates",
+            "type": "integer"
+          },
+          "duplicates_in_file": {
+            "title": "Duplicates In File",
+            "type": "integer"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/ImportIssueOut"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "file_commission": {
+            "anyOf": [
+              {
+                "examples": [
+                  "-475.00"
+                ],
+                "pattern": "^-?\\d+(\\.\\d+)?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File Commission"
+          },
+          "import_id": {
+            "anyOf": [
+              {
+                "maximum": 9.223372036854776e+18,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Import Id"
+          },
+          "log_account": {
+            "title": "Log Account",
+            "type": "string"
+          },
+          "rows_added": {
+            "title": "Rows Added",
+            "type": "integer"
+          },
+          "rows_parsed": {
+            "title": "Rows Parsed",
+            "type": "integer"
+          },
+          "trades_built": {
+            "title": "Trades Built",
+            "type": "integer"
+          },
+          "trades_changed": {
+            "title": "Trades Changed",
+            "type": "integer"
+          },
+          "trades_removed": {
+            "title": "Trades Removed",
+            "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/ImportIssueOut"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "log_account",
+          "account",
+          "import_id",
+          "rows_parsed",
+          "rows_added",
+          "duplicates",
+          "duplicates_in_file",
+          "errors",
+          "warnings",
+          "trades_built",
+          "trades_changed",
+          "trades_removed",
+          "file_commission",
+          "commissions"
+        ],
+        "title": "BatchAccountOut",
+        "type": "object"
+      },
+      "BatchImportOut": {
+        "description": "An all-accounts import: one entry per NinjaTrader account chosen, in the file's order.",
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/BatchAccountOut"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "dry_run": {
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "time_zone": {
+            "title": "Time Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dry_run",
+          "file_name",
+          "time_zone",
+          "accounts"
+        ],
+        "title": "BatchImportOut",
+        "type": "object"
+      },
       "BetaListOut": {
         "properties": {
           "counts": {
@@ -1953,6 +2092,49 @@
         "title": "Body_import_file",
         "type": "object"
       },
+      "Body_import_log_batch": {
+        "properties": {
+          "file": {
+            "description": "The export; for TradeSea, one file per page of its list",
+            "items": {
+              "contentMediaType": "application/octet-stream",
+              "type": "string"
+            },
+            "title": "File",
+            "type": "array"
+          },
+          "links": {
+            "maxLength": 40000,
+            "minLength": 2,
+            "title": "Links",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "links"
+        ],
+        "title": "Body_import_log_batch",
+        "type": "object"
+      },
+      "Body_match_log_accounts": {
+        "properties": {
+          "file": {
+            "description": "The export; for TradeSea, one file per page of its list",
+            "items": {
+              "contentMediaType": "application/octet-stream",
+              "type": "string"
+            },
+            "title": "File",
+            "type": "array"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_match_log_accounts",
+        "type": "object"
+      },
       "Body_preview_import": {
         "properties": {
           "account_id": {
@@ -2001,6 +2183,31 @@
           "file"
         ],
         "title": "Body_preview_import",
+        "type": "object"
+      },
+      "Body_preview_log_batch": {
+        "properties": {
+          "file": {
+            "description": "The export; for TradeSea, one file per page of its list",
+            "items": {
+              "contentMediaType": "application/octet-stream",
+              "type": "string"
+            },
+            "title": "File",
+            "type": "array"
+          },
+          "links": {
+            "maxLength": 40000,
+            "minLength": 2,
+            "title": "Links",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "links"
+        ],
+        "title": "Body_preview_log_batch",
         "type": "object"
       },
       "BusinessTotalsOut": {
@@ -4174,6 +4381,140 @@
           "elsewhere"
         ],
         "title": "LogAccountOut",
+        "type": "object"
+      },
+      "LogMatchOut": {
+        "description": "One NinjaTrader account in the file, and the Roundturn account it most likely goes into.",
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "maximum": 9.223372036854776e+18,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "first_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Day"
+          },
+          "how": {
+            "anyOf": [
+              {
+                "enum": [
+                  "linked",
+                  "found",
+                  "name"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "How"
+          },
+          "last_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Day"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "net": {
+            "examples": [
+              "-475.00"
+            ],
+            "pattern": "^-?\\d+(\\.\\d+)?$",
+            "title": "Net",
+            "type": "string"
+          },
+          "practice": {
+            "title": "Practice",
+            "type": "boolean"
+          },
+          "round_turns": {
+            "title": "Round Turns",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "round_turns",
+          "practice",
+          "first_day",
+          "last_day",
+          "net",
+          "account_id",
+          "how"
+        ],
+        "title": "LogMatchOut",
+        "type": "object"
+      },
+      "LogMatchesOut": {
+        "description": "Every NinjaTrader account in a Round Turn Monitor file, each with a suggested Roundturn account. Nothing saved.",
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/LogMatchOut"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "fatal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fatal"
+          },
+          "file_count": {
+            "title": "File Count",
+            "type": "integer"
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "time_zone": {
+            "title": "Time Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file_name",
+          "file_count",
+          "fatal",
+          "time_zone",
+          "accounts"
+        ],
+        "title": "LogMatchesOut",
         "type": "object"
       },
       "LogoutOut": {
@@ -14347,6 +14688,312 @@
           }
         },
         "summary": "Preview Import",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/api/v1/imports/round-turn-monitor/accounts": {
+      "post": {
+        "description": "Every NinjaTrader account in a Round Turn Monitor file (its log, or the add-on's all-accounts Export), each with\nthe Roundturn account it most likely goes into: a link saved by an earlier import, else the account that already\nholds its round turns, else an account of the same name. Nothing is saved.",
+        "operationId": "match_log_accounts",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_match_log_accounts"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogMatchesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Match Log Accounts",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/api/v1/imports/round-turn-monitor/batch": {
+      "post": {
+        "description": "Import each chosen NinjaTrader account into its Roundturn account, all or nothing: one import per account (each\ncan be undone on its own), and the choices kept, so the next file matches on its own.",
+        "operationId": "import_log_batch",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_log_batch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchImportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Import Log Batch",
+        "tags": [
+          "imports"
+        ]
+      }
+    },
+    "/api/v1/imports/round-turn-monitor/batch-preview": {
+      "post": {
+        "description": "What importing each chosen NinjaTrader account into its Roundturn account would do. Nothing is saved (the import\nruns inside a transaction that is rolled back).",
+        "operationId": "preview_log_batch",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_preview_log_batch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchImportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Request Entity Too Large"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "summary": "Preview Log Batch",
         "tags": [
           "imports"
         ]

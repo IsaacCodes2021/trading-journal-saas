@@ -1212,6 +1212,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/imports/round-turn-monitor/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Match Log Accounts
+         * @description Every NinjaTrader account in a Round Turn Monitor file (its log, or the add-on's all-accounts Export), each with
+         *     the Roundturn account it most likely goes into: a link saved by an earlier import, else the account that already
+         *     holds its round turns, else an account of the same name. Nothing is saved.
+         */
+        post: operations["match_log_accounts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/round-turn-monitor/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Log Batch
+         * @description Import each chosen NinjaTrader account into its Roundturn account, all or nothing: one import per account (each
+         *     can be undone on its own), and the choices kept, so the next file matches on its own.
+         */
+        post: operations["import_log_batch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports/round-turn-monitor/batch-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Log Batch
+         * @description What importing each chosen NinjaTrader account into its Roundturn account would do. Nothing is saved (the import
+         *     runs inside a transaction that is rolled back).
+         */
+        post: operations["preview_log_batch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/imports/{import_id}/undo": {
         parameters: {
             query?: never;
@@ -2301,6 +2365,53 @@ export interface components {
              */
             next_before: number | null;
         };
+        /**
+         * BatchAccountOut
+         * @description What importing one NinjaTrader account into its Roundturn account would do (preview) or did (import).
+         */
+        BatchAccountOut: {
+            account: components["schemas"]["AccountRefOut"];
+            /** Commissions */
+            commissions: components["schemas"]["CommissionCheckOut"][];
+            /** Duplicates */
+            duplicates: number;
+            /** Duplicates In File */
+            duplicates_in_file: number;
+            /** Errors */
+            errors: components["schemas"]["ImportIssueOut"][];
+            /** File Commission */
+            file_commission: string | null;
+            /** Import Id */
+            import_id: number | null;
+            /** Log Account */
+            log_account: string;
+            /** Rows Added */
+            rows_added: number;
+            /** Rows Parsed */
+            rows_parsed: number;
+            /** Trades Built */
+            trades_built: number;
+            /** Trades Changed */
+            trades_changed: number;
+            /** Trades Removed */
+            trades_removed: number;
+            /** Warnings */
+            warnings: components["schemas"]["ImportIssueOut"][];
+        };
+        /**
+         * BatchImportOut
+         * @description An all-accounts import: one entry per NinjaTrader account chosen, in the file's order.
+         */
+        BatchImportOut: {
+            /** Accounts */
+            accounts: components["schemas"]["BatchAccountOut"][];
+            /** Dry Run */
+            dry_run: boolean;
+            /** File Name */
+            file_name: string;
+            /** Time Zone */
+            time_zone: string;
+        };
         /** BetaListOut */
         BetaListOut: {
             /**
@@ -2475,6 +2586,24 @@ export interface components {
              */
             platform?: "tradovate" | "tradesea" | "round_turn_monitor" | "other" | "auto";
         };
+        /** Body_import_log_batch */
+        Body_import_log_batch: {
+            /**
+             * File
+             * @description The export; for TradeSea, one file per page of its list
+             */
+            file: string[];
+            /** Links */
+            links: string;
+        };
+        /** Body_match_log_accounts */
+        Body_match_log_accounts: {
+            /**
+             * File
+             * @description The export; for TradeSea, one file per page of its list
+             */
+            file: string[];
+        };
         /** Body_preview_import */
         Body_preview_import: {
             /** Account Id */
@@ -2492,6 +2621,16 @@ export interface components {
              * @enum {string}
              */
             platform?: "tradovate" | "tradesea" | "round_turn_monitor" | "other" | "auto";
+        };
+        /** Body_preview_log_batch */
+        Body_preview_log_batch: {
+            /**
+             * File
+             * @description The export; for TradeSea, one file per page of its list
+             */
+            file: string[];
+            /** Links */
+            links: string;
         };
         /**
          * BusinessTotalsOut
@@ -3392,6 +3531,47 @@ export interface components {
             practice: boolean;
             /** Round Turns */
             round_turns: number;
+        };
+        /**
+         * LogMatchOut
+         * @description One NinjaTrader account in the file, and the Roundturn account it most likely goes into.
+         */
+        LogMatchOut: {
+            /** Account Id */
+            account_id: number | null;
+            /** First Day */
+            first_day: string | null;
+            /** How */
+            how: ("linked" | "found" | "name") | null;
+            /** Last Day */
+            last_day: string | null;
+            /** Name */
+            name: string;
+            /**
+             * Net
+             * @example -475.00
+             */
+            net: string;
+            /** Practice */
+            practice: boolean;
+            /** Round Turns */
+            round_turns: number;
+        };
+        /**
+         * LogMatchesOut
+         * @description Every NinjaTrader account in a Round Turn Monitor file, each with a suggested Roundturn account. Nothing saved.
+         */
+        LogMatchesOut: {
+            /** Accounts */
+            accounts: components["schemas"]["LogMatchOut"][];
+            /** Fatal */
+            fatal: string | null;
+            /** File Count */
+            file_count: number;
+            /** File Name */
+            file_name: string;
+            /** Time Zone */
+            time_zone: string;
         };
         /** LogoutOut */
         LogoutOut: {
@@ -9796,6 +9976,267 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportPreviewOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    match_log_accounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_match_log_accounts"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogMatchesOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    import_log_batch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_log_batch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchImportOut"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    preview_log_batch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_preview_log_batch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchImportOut"];
                 };
             };
             /** @description Unauthorized */

@@ -362,6 +362,63 @@ export interface LogAccount {
   elsewhere: string | null // another account that already holds some of its round turns
 }
 
+/** Why a NinjaTrader account was matched to a Roundturn account: a link saved by an earlier all-accounts import, the
+ * account that already holds its round turns, or an account with the same name (case and spaces aside). */
+export type LogMatchHow = 'linked' | 'found' | 'name'
+
+/** One NinjaTrader account in a Round Turn Monitor file, and the Roundturn account it most likely goes into. */
+export interface LogMatch {
+  name: string
+  round_turns: number
+  practice: boolean
+  first_day: string | null // "2026-11-18"
+  last_day: string | null
+  net: string // the file's own net: gross less the file's commission
+  account_id: number | null // the suggestion; null: no match yet
+  how: LogMatchHow | null
+}
+
+/** Every NinjaTrader account in a Round Turn Monitor file, each with a suggested Roundturn account. Nothing saved. */
+export interface LogMatches {
+  file_name: string
+  file_count: number
+  fatal: string | null
+  time_zone: string
+  accounts: LogMatch[]
+}
+
+/** One NinjaTrader account chosen for an all-accounts import, and the Roundturn account it goes into. */
+export interface BatchLink {
+  log_account: string
+  account_id: number
+}
+
+/** What importing one NinjaTrader account into its Roundturn account would do (preview) or did (import). */
+export interface BatchAccount {
+  log_account: string
+  account: AccountRef
+  import_id: number | null
+  rows_parsed: number
+  rows_added: number
+  duplicates: number
+  duplicates_in_file: number
+  errors: ImportIssue[]
+  warnings: ImportIssue[]
+  trades_built: number
+  trades_changed: number
+  trades_removed: number
+  file_commission: string | null
+  commissions: CommissionCheck[]
+}
+
+/** An all-accounts import of a Round Turn Monitor file: one entry per NinjaTrader account chosen, in the file's order. */
+export interface BatchImport {
+  dry_run: boolean
+  file_name: string
+  time_zone: string
+  accounts: BatchAccount[]
+}
+
 /** One fill pair as the file states it (times as written in the file, in the timezone the settings name). */
 export interface PreviewRow {
   line: number
@@ -804,6 +861,11 @@ export interface DataSource {
     logAccount?: string | null,
   ): Promise<ImportPreview>
   commitImport(accountId: number, files: File[], platform: Platform, logAccount?: string | null): Promise<ImportRecord>
+  /** A Round Turn Monitor file of several NinjaTrader accounts: each one, with the Roundturn account it likely goes
+   * into. Then the preview and the import of the accounts chosen (one import each; the choices are kept). */
+  matchLogAccounts(files: File[]): Promise<LogMatches>
+  previewLogBatch(files: File[], links: BatchLink[]): Promise<BatchImport>
+  commitLogBatch(files: File[], links: BatchLink[]): Promise<BatchImport>
   imports(signal?: AbortSignal): Promise<ImportRecord[]>
   undoPreview(importId: number): Promise<UndoPreview>
   undoImport(importId: number): Promise<void>

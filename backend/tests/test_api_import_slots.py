@@ -320,7 +320,7 @@ def test_the_slot_limit_does_not_depend_on_the_rate_limit_switch(world, tmp_path
 # ---- which routes ------------------------------------------------------------------------------------------------
 
 
-def test_exactly_the_four_heavy_import_routes_hold_a_place():
+def test_exactly_the_heavy_import_routes_hold_a_place():
     # The routers are read directly: the app holds them as included routers, whose routes are built when it is served.
     held = set()
     for info in pkgutil.iter_modules(routers.__path__):
@@ -334,6 +334,10 @@ def test_exactly_the_four_heavy_import_routes_hold_a_place():
         ("POST", "/api/v1/imports"),
         ("POST", "/api/v1/imports/{import_id}/undo-preview"),
         ("POST", "/api/v1/imports/{import_id}/undo"),
+        # The Round Turn Monitor's all-accounts file: reading its accounts, the preview and the import.
+        ("POST", "/api/v1/imports/round-turn-monitor/accounts"),
+        ("POST", "/api/v1/imports/round-turn-monitor/batch-preview"),
+        ("POST", "/api/v1/imports/round-turn-monitor/batch"),
     }
 
 
