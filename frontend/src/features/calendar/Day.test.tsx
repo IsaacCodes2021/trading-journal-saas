@@ -61,6 +61,14 @@ describe('a day with trades', () => {
     expect(within(region).getByText(pluralize(trades.length, 'trade'))).toBeInTheDocument()
   })
 
+  it('opens a trade from a click anywhere on its row', async () => {
+    const { router, user } = await openDay(FIRST)
+    const region = await screen.findByRole('region', { name: 'Trades of the day' })
+    const row = within(region).getAllByRole('row')[1] as HTMLElement
+    await user.click(within(row).getByText(tradesOn(FIRST)[0]?.symbol as string))
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/trades/${tradesOn(FIRST)[0]?.id}`))
+  })
+
   it('draws the day’s equity when there is more than one trade', async () => {
     await openDay(FIRST)
     expect(tradesOn(FIRST).length).toBeGreaterThan(1)

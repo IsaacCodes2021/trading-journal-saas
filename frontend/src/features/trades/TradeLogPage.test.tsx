@@ -144,4 +144,25 @@ describe('the trade log', () => {
     const link = within(bodyRows(table)[0] as HTMLElement).getByRole('link')
     expect(link.getAttribute('href')).toMatch(/^\/trades\/\d+\?.*sort=symbol/)
   })
+
+  it('opens a trade from a click anywhere on its row, keeping the view', async () => {
+    const { table, router, user } = await openTrades({ sort: 'symbol' })
+    const row = bodyRows(table)[0] as HTMLElement
+    const id = /\/trades\/(\d+)/.exec(within(row).getByRole('link').getAttribute('href') ?? '')?.[1]
+    await user.click(within(row).getAllByRole('cell')[8] as HTMLElement)
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/trades/${id}`))
+    expect(router.state.location.search).toMatchObject({ sort: 'symbol' })
+  })
+
+  it('opens a trade in a new tab from a Ctrl-click on its row', async () => {
+    const opened = vi.fn()
+    vi.stubGlobal('open', opened)
+    const { table, router, user } = await openTrades()
+    const row = bodyRows(table)[0] as HTMLElement
+    await user.keyboard('{Control>}')
+    await user.click(within(row).getAllByRole('cell')[2] as HTMLElement)
+    await user.keyboard('{/Control}')
+    expect(opened).toHaveBeenCalledWith(expect.stringMatching(/\/trades\/\d+/), '_blank', 'noopener')
+    expect(router.state.location.pathname).toBe('/trades')
+  })
 })
