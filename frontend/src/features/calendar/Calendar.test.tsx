@@ -46,13 +46,15 @@ describe('the month', () => {
     ).toEqual(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Week'])
   })
 
-  it('has a link for every day of the month, and only for them', async () => {
+  it('has a link for every day of its whole weeks, the days of the months around it dimmed', async () => {
     await openCalendar()
     await screen.findByRole('region', { name: 'Calendar' })
     const region = screen.getByRole('region', { name: 'Calendar' })
-    expect(within(region).getAllByRole('link')).toHaveLength(30) // September
-    expect(dayLink('2026-09-01')).toBeInTheDocument()
-    expect(dayLink('2026-09-30')).toBeInTheDocument()
+    expect(within(region).getAllByRole('link')).toHaveLength(35) // Sunday 30 August to Saturday 3 October
+    expect(dayLink('2026-09-01')).not.toHaveAttribute('data-outside')
+    expect(dayLink('2026-09-30')).not.toHaveAttribute('data-outside')
+    expect(dayLink('2026-08-30')).toHaveAttribute('data-outside')
+    expect(dayLink('2026-10-03')).toHaveAttribute('data-outside')
   })
 
   it('puts the result and the count of each day that traded in the name of its link, and "no trades" in the others', async () => {
@@ -181,7 +183,7 @@ describe('a month with nothing in it', () => {
   it('says so, still shows every day, and lets any of them be opened', async () => {
     await openCalendar({ month: '2026-08' })
     expect(await screen.findByRole('status')).toHaveTextContent('No trades in August 2026.')
-    expect(within(screen.getByRole('region', { name: 'Calendar' })).getAllByRole('link')).toHaveLength(31)
+    expect(within(screen.getByRole('region', { name: 'Calendar' })).getAllByRole('link')).toHaveLength(42) // six weeks
     expect(dayLink('2026-08-12')).toHaveAccessibleName(`${dayLabel('2026-08-12')}, no trades`)
   })
 
@@ -190,12 +192,24 @@ describe('a month with nothing in it', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('No trades in August 2026 with these filters.')
   })
 
-  it('has no best or worst day, and a dash for every week', async () => {
+  it('has no best or worst day, and a dash for every week that did not trade', async () => {
     await openCalendar({ month: '2026-08' })
     const glance = await screen.findByLabelText('The month at a glance')
     expect(within(glance).getByText('Best day').parentElement).toHaveTextContent('Best day—')
     const weeks = within(screen.getByRole('table')).getAllByRole('row').slice(1)
-    for (const week of weeks) expect(within(week).getAllByRole('cell').at(-1)).toHaveTextContent('—')
+    for (const week of weeks.slice(0, -1)) expect(within(week).getAllByRole('cell').at(-1)).toHaveTextContent('—')
+  })
+
+  it('still totals its last week, which runs into September, from the September days in it', async () => {
+    await openCalendar({ month: '2026-08' })
+    await screen.findByLabelText('The month at a glance')
+    const september = SAMPLE_TRADES.filter((t) => t.trade_day >= '2026-09-01' && t.trade_day <= '2026-09-05')
+    expect(september.length).toBeGreaterThan(0)
+    const last = within(screen.getByRole('table')).getAllByRole('row').at(-1) as HTMLElement
+    const total = within(last).getAllByRole('cell').at(-1)
+    expect(total).toHaveTextContent(formatPnl(netOf(september)))
+    expect(total).toHaveTextContent(pluralize(september.length, 'trade'))
+    expect(dayLink(FIRST)).toHaveAttribute('data-outside')
   })
 })
 

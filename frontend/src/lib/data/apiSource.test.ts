@@ -156,15 +156,26 @@ describe('the calendar and the day', () => {
   it('asks for the whole month by its first and last day, with the filters but not their preset taking effect', async () => {
     const asked = serve(answer)
     const month = await apiSource.calendar('2024-02', { preset: '7d', direction: 'long', firms: ['Apex'] })
-    expect(month).toEqual({ daily: dashboard.daily, summary: dashboard.summary, noted: ['2024-01-05'] })
-    const stats = asked.find((u) => u.pathname === '/api/v1/dashboard')
+    // The fake server answers every range with the same day, in January: it is one of the edge days, not the month's.
+    expect(month).toEqual({
+      daily: dashboard.daily,
+      summary: dashboard.summary,
+      edges: dashboard.daily,
+      noted: ['2024-01-05'],
+    })
+    const [stats, whole] = asked.filter((u) => u.pathname === '/api/v1/dashboard')
     expect(stats?.searchParams.get('start')).toBe('2024-02-01')
     expect(stats?.searchParams.get('end')).toBe('2024-02-29') // a leap year
     expect(stats?.searchParams.get('direction')).toBe('long')
     expect(stats?.searchParams.getAll('firms')).toEqual(['Apex'])
+    // The whole weeks shown: Sunday 28 January to Saturday 2 March, with the same filters
+    expect(whole?.searchParams.get('start')).toBe('2024-01-28')
+    expect(whole?.searchParams.get('end')).toBe('2024-03-02')
+    expect(whole?.searchParams.get('direction')).toBe('long')
+    expect(whole?.searchParams.getAll('firms')).toEqual(['Apex'])
     const notes = asked.find((u) => u.pathname === '/api/v1/day-notes')
-    expect(notes?.searchParams.get('start')).toBe('2024-02-01')
-    expect(notes?.searchParams.get('end')).toBe('2024-02-29')
+    expect(notes?.searchParams.get('start')).toBe('2024-01-28')
+    expect(notes?.searchParams.get('end')).toBe('2024-03-02')
   })
 
   it('asks for one day as a range of that day, the trades oldest first and at most the limit', async () => {

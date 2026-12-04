@@ -1,5 +1,5 @@
 import Decimal from 'decimal.js'
-import { shiftDay, weekStart } from '../calendar'
+import { gridRange, parseMonth, shiftDay, weekStart } from '../calendar'
 import type {
   CalendarMonth,
   CardTrade,
@@ -63,7 +63,13 @@ function onDays(filters: Filters, inRange: (day: string) => boolean): TradeRow[]
 
 function calendar(month: string, filters: Filters): CalendarMonth {
   const trades = onDays(filters, (day) => day.startsWith(`${month}-`))
-  return { daily: dailyResults(trades), summary: summarize(trades), noted: journal.daysWithNotes(month) }
+  const result = { daily: dailyResults(trades), summary: summarize(trades) }
+  if (!parseMonth(month)) return { ...result, edges: [], noted: journal.daysWithNotes(month) }
+  // The weeks shown run past the month's ends: their days count in the week totals.
+  const { start, end } = gridRange(month)
+  const inGrid = (day: string) => day >= start && day <= end
+  const edges = dailyResults(onDays(filters, (day) => inGrid(day) && !day.startsWith(`${month}-`)))
+  return { ...result, edges, noted: journal.daysWithNotesBetween(start, end) }
 }
 
 function day(date: string, filters: Filters): DayData {

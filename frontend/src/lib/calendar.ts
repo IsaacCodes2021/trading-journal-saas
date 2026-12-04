@@ -76,11 +76,21 @@ export function shiftDay(day: string, by: number): string {
   return iso(new Date(utc(day).getTime() + by * MS_PER_DAY))
 }
 
+/**
+ * The days a month's calendar shows: from the Sunday on or before the 1st to the Saturday on or after the last day, so
+ * every week row is whole and its days from the month before or after are filled in too.
+ */
+export function gridRange(month: string): { start: string; end: string } {
+  const { start, end } = monthRange(month)
+  return { start: shiftDay(start, -utc(start).getUTCDay()), end: shiftDay(end, 6 - utc(end).getUTCDay()) }
+}
+
 export interface CalendarCell {
   day: string
   number: number // the day of the month, for the cell's corner
   result: DailyResult | undefined // what traded that day; undefined when nothing did
   noted: boolean // the day has a note
+  outside: boolean // the day belongs to the month before or after the one shown
 }
 
 /** The Sunday a trading day's week starts on: the day itself when it is a Sunday. */
@@ -104,38 +114,35 @@ export function weekLabel(start: string): string {
 
 export interface CalendarWeek {
   start: string // the Sunday the week starts on, which can be in the month before
-  /** Sunday to Saturday; null for a day that belongs to the month before or after. */
-  cells: (CalendarCell | null)[]
-  net: string | null // the week's result within this month; null when nothing traded
+  /** Sunday to Saturday, with the days of the month before or after marked `outside`. */
+  cells: CalendarCell[]
+  net: string | null // the whole week's result, Sunday to Saturday; null when nothing traded
   trades: number
 }
 
-/** The weeks of a month, Sunday first, each with its own total. */
+/**
+ * The weeks of a month, Sunday first, each with its own total. Each week is whole: `daily` and `noted` may hold the days
+ * of the month before and after that fall in the first and last weeks (see `gridRange`), and they count in the week.
+ */
 export function buildWeeks(month: string, daily: readonly DailyResult[], noted: readonly string[]): CalendarWeek[] {
   const results = new Map(daily.map((d) => [d.day, d]))
   const notes = new Set(noted)
-  const { start, end } = monthRange(month)
-  const count = Number(end.slice(8))
-  const offset = utc(start).getUTCDay() // Sunday is 0
+  const { start, end } = gridRange(month)
   const weeks: CalendarWeek[] = []
-  for (let first = 1 - offset; first <= count; first += 7) {
-    const cells: (CalendarCell | null)[] = []
+  for (let sunday = start; sunday <= end; sunday = shiftDay(sunday, 7)) {
+    const cells: CalendarCell[] = []
     let net = new Decimal(0)
     let trades = 0
-    for (let number = first; number < first + 7; number++) {
-      if (number < 1 || number > count) {
-        cells.push(null)
-        continue
-      }
-      const day = `${month}-${pad(number)}`
+    for (let i = 0; i < 7; i++) {
+      const day = shiftDay(sunday, i)
       const result = results.get(day)
       if (result) {
         net = net.plus(result.net_pnl)
         trades += result.trade_count
       }
-      cells.push({ day, number, result, noted: notes.has(day) })
+      cells.push({ day, number: Number(day.slice(8)), result, noted: notes.has(day), outside: monthOf(day) !== month })
     }
-    weeks.push({ start: shiftDay(start, first - 1), cells, net: trades > 0 ? net.toFixed(2) : null, trades })
+    weeks.push({ start: sunday, cells, net: trades > 0 ? net.toFixed(2) : null, trades })
   }
   return weeks
 }

@@ -42,7 +42,7 @@ function currentMonth(): string {
 }
 
 function DayCell({ cell, largest, filters }: { cell: CalendarCell; largest: string; filters: Filters }) {
-  const { result, noted } = cell
+  const { result, noted, outside } = cell
   const sign = result ? Number(result.net_pnl) : 0
   const tone = sign > 0 ? 'pos' : sign < 0 ? 'neg' : null
   const shading = result && tone ? SHADES[tone][shade(result.net_pnl, largest)] : ''
@@ -53,14 +53,19 @@ function DayCell({ cell, largest, filters }: { cell: CalendarCell; largest: stri
   ]
     .filter(Boolean)
     .join(', ')
+  // A day of the month before or after keeps its result, for the week's total, but stands back from the month's own.
   return (
-    <td className={cx('h-[88px] min-w-[96px] border border-line-soft p-0 align-top', shading)}>
+    <td className={cx('h-[88px] min-w-[96px] border border-line-soft p-0 align-top', outside ? 'bg-bg' : shading)}>
       <Link
         to="/day/$day"
         params={{ day: cell.day }}
         search={filters}
         aria-label={label}
-        className="flex h-full min-h-[88px] flex-col gap-1 p-2 text-ink no-underline hover:bg-raised hover:text-ink"
+        data-outside={outside || undefined}
+        className={cx(
+          'flex h-full min-h-[88px] flex-col gap-1 p-2 text-ink no-underline hover:bg-raised hover:text-ink',
+          outside && 'opacity-60',
+        )}
       >
         <span className="flex items-center justify-between text-xs text-muted">
           <span className="num">{cell.number}</span>
@@ -126,7 +131,7 @@ function MonthView({
   const [sharing, setSharing] = useState<string | null>(null) // the Sunday of the week being shared
   const data = calendar.data
   const go = (next: string) => onSearch({ ...filters, month: next })
-  const weeks = data ? buildWeeks(month, data.daily, data.noted) : []
+  const weeks = data ? buildWeeks(month, [...data.edges, ...data.daily], data.noted) : []
   const largest = data ? largestDay(data.daily) : '0.00'
   return (
     <>
@@ -191,13 +196,9 @@ function MonthView({
               <tbody>
                 {weeks.map((week) => (
                   <tr key={week.cells.find((c) => c)?.day}>
-                    {week.cells.map((cell, index) =>
-                      cell ? (
-                        <DayCell key={cell.day} cell={cell} largest={largest} filters={filters} />
-                      ) : (
-                        <td key={`blank-${index}`} className="border border-line-soft bg-bg" aria-hidden="true" />
-                      ),
-                    )}
+                    {week.cells.map((cell) => (
+                      <DayCell key={cell.day} cell={cell} largest={largest} filters={filters} />
+                    ))}
                     {week.net === null ? (
                       <td className="border border-line-soft px-2 py-2 text-center align-top">
                         <span className="text-muted">—</span>
@@ -207,7 +208,7 @@ function MonthView({
                         <button
                           type="button"
                           aria-haspopup="dialog"
-                          aria-label={`Share the week of ${weekLabel(week.start)}: ${formatPnl(week.net)} from ${pluralize(week.trades, 'trade')} in ${monthLabel(month)}`}
+                          aria-label={`Share the week of ${weekLabel(week.start)}: ${formatPnl(week.net)} from ${pluralize(week.trades, 'trade')}`}
                           onClick={() => {
                             if (mayShare()) setSharing(week.start)
                           }}

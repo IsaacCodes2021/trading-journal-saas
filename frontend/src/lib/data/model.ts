@@ -193,9 +193,11 @@ export interface FilterOptions {
 
 /** One month of the calendar: what traded each day, the month's statistics, and which days have a note. */
 export interface CalendarMonth {
-  daily: DailyResult[] // only the days that traded
-  summary: SummaryStats
-  noted: string[] // trading days ("YYYY-MM-DD") with a note, oldest first
+  daily: DailyResult[] // only the days of the month that traded
+  summary: SummaryStats // the month's own days only
+  /** The days that traded in the calendar's first and last weeks that belong to the month before or after. */
+  edges: DailyResult[]
+  noted: string[] // trading days ("YYYY-MM-DD") with a note, oldest first, across every week shown
 }
 
 /** One trading day: its statistics, its trades in the order they were entered, and how many there were in all. */
