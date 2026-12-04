@@ -8,3 +8,8 @@ minimumReleaseAge: 1440
 # FAILS if a package wants to run one, so every new one is a deliberate review.
 strictDepBuilds: true
 allowBuilds: {}
+
+# Force patched versions of transitive packages that the audit flags (pnpm audit --audit-level high in CI).
+# cross-spawn <7.1.0 is reached only through dev tooling (eslint and others). Remove once no path needs it.
+overrides:
+  cross-spawn@>=7.0.0 <7.1.2: ^7.1.2
