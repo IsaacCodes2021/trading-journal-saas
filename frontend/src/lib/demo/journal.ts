@@ -134,6 +134,11 @@ export function daysWithNotes(month: string): string[] {
   return [...dayNotes.keys()].filter((day) => day.startsWith(`${month}-`)).sort()
 }
 
+/** The days from `start` to `end` that have a note, oldest first. */
+export function daysWithNotesBetween(start: string, end: string): string[] {
+  return [...dayNotes.keys()].filter((day) => day >= start && day <= end).sort()
+}
+
 export function setTradeTag(trade: TradeRow, tagId: number, on: boolean): void {
   const entry = entryFor(trade)
   const without = entry.tagIds.filter((id) => id !== tagId)

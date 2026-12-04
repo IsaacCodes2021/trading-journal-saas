@@ -3,6 +3,7 @@ import {
   buildWeeks,
   dayLabel,
   extremeDay,
+  gridRange,
   isDay,
   largestDay,
   monthLabel,
@@ -13,6 +14,7 @@ import {
   shiftDay,
   shiftMonth,
   weekLabel,
+  type CalendarWeek,
   weekStart,
 } from './calendar'
 
@@ -102,69 +104,80 @@ describe('days', () => {
 })
 
 describe('the weeks of a month', () => {
-  it('starts on Sunday: a month that begins on one has no blank in its first week', () => {
+  const numbers = (week: CalendarWeek | undefined) => week?.cells.map((c) => c.number)
+  const outside = (week: CalendarWeek | undefined) => week?.cells.map((c) => c.outside)
+
+  it('starts on Sunday: a month that begins on one has nothing from the month before', () => {
     const weeks = buildWeeks('2023-01', [], []) // 1 January 2023 was a Sunday
     expect(weeks).toHaveLength(5)
-    expect(weeks[0]?.cells.map((c) => c?.number)).toEqual([1, 2, 3, 4, 5, 6, 7])
-    expect(weeks[4]?.cells.map((c) => c?.number)).toEqual([29, 30, 31, undefined, undefined, undefined, undefined])
+    expect(numbers(weeks[0])).toEqual([1, 2, 3, 4, 5, 6, 7])
+    expect(outside(weeks[0])).toEqual([false, false, false, false, false, false, false])
+    expect(numbers(weeks[4])).toEqual([29, 30, 31, 1, 2, 3, 4]) // February's first days fill the week
+    expect(outside(weeks[4])).toEqual([false, false, false, true, true, true, true])
+    expect(weeks[4]?.cells[3]?.day).toBe('2023-02-01')
   })
 
-  it('leaves blanks before the first day: September 2026 begins on a Tuesday', () => {
+  it('fills the days before the 1st from the month before: September 2026 begins on a Tuesday', () => {
     const [first] = buildWeeks('2026-09', [], [])
-    expect(first?.cells[0]).toBeNull()
-    expect(first?.cells[1]).toBeNull()
-    expect(first?.cells[2]?.day).toBe('2026-09-01')
-    expect(first?.cells.map((c) => c?.number)).toEqual([undefined, undefined, 1, 2, 3, 4, 5])
+    expect(first?.cells[0]).toMatchObject({ day: '2026-08-30', outside: true })
+    expect(first?.cells[1]).toMatchObject({ day: '2026-08-31', outside: true })
+    expect(first?.cells[2]).toMatchObject({ day: '2026-09-01', outside: false })
+    expect(numbers(first)).toEqual([30, 31, 1, 2, 3, 4, 5])
   })
 
   it('puts a Monday start in the second column', () => {
     const [first] = buildWeeks('2024-01', [], []) // 1 January 2024 was a Monday
-    expect(first?.cells.map((c) => c?.number)).toEqual([undefined, 1, 2, 3, 4, 5, 6])
+    expect(numbers(first)).toEqual([31, 1, 2, 3, 4, 5, 6])
+    expect(first?.cells[0]?.day).toBe('2023-12-31') // across the new year
   })
 
   it('puts a Saturday start in the last column, and can need six weeks', () => {
     const weeks = buildWeeks('2026-08', [], []) // 1 August 2026 is a Saturday
     expect(weeks).toHaveLength(6)
-    expect(weeks[0]?.cells.map((c) => c?.number)).toEqual([
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      1,
-    ])
-    expect(weeks[5]?.cells.map((c) => c?.number)).toEqual([
-      30,
-      31,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-    ])
+    expect(numbers(weeks[0])).toEqual([26, 27, 28, 29, 30, 31, 1])
+    expect(numbers(weeks[5])).toEqual([30, 31, 1, 2, 3, 4, 5])
   })
 
-  it('has every day of the month once, in order, whatever the month', () => {
+  it('has every day of the month once, in order, whatever the month, and whole weeks', () => {
     for (const month of ['2024-02', '2023-02', '2026-09', '2026-10', '2026-12', '2023-01', '2100-12']) {
-      const days = buildWeeks(month, [], []).flatMap((w) => w.cells.flatMap((c) => (c ? [c.number] : [])))
+      const weeks = buildWeeks(month, [], [])
+      const days = weeks.flatMap((w) => w.cells.flatMap((c) => (c.outside ? [] : [c.number])))
       const last = Number(monthRange(month).end.slice(8))
       expect(days).toEqual(Array.from({ length: last }, (_, i) => i + 1))
+      expect(weeks.every((w) => w.cells.length === 7)).toBe(true)
+      const all = weeks.flatMap((w) => w.cells.map((c) => c.day))
+      expect(all[0]).toBe(gridRange(month).start)
+      expect(all[all.length - 1]).toBe(gridRange(month).end)
     }
   })
 
-  it('attaches what traded and which days have a note, and ignores days outside the month', () => {
+  it('attaches what traded and which days have a note, and the days of the months around it in the grid too', () => {
     const weeks = buildWeeks(
       '2026-09',
-      [day('2026-09-08', '100.00', 2), day('2026-08-31', '999.00'), day('2026-10-01', '999.00')],
+      [
+        day('2026-09-08', '100.00', 2),
+        day('2026-08-31', '20.00'),
+        day('2026-10-01', '30.00'),
+        day('2026-10-20', '9.00'),
+      ],
       ['2026-09-08', '2026-09-09', '2026-10-02'],
     )
-    const cells = weeks.flatMap((w) => w.cells).filter((c) => c !== null)
+    const cells = weeks.flatMap((w) => w.cells)
     const found = (d: string) => cells.find((c) => c.day === d)
     expect(found('2026-09-08')).toMatchObject({ number: 8, noted: true, result: { net_pnl: '100.00', trade_count: 2 } })
     expect(found('2026-09-09')).toMatchObject({ noted: true, result: undefined })
     expect(found('2026-09-10')).toMatchObject({ noted: false, result: undefined })
-    expect(cells.some((c) => c.day === '2026-08-31' || c.day === '2026-10-01')).toBe(false)
+    expect(found('2026-08-31')).toMatchObject({ outside: true, result: { net_pnl: '20.00' } })
+    expect(found('2026-10-02')).toMatchObject({ outside: true, noted: true })
+    expect(found('2026-10-20')).toBeUndefined() // past the last week shown
+  })
+
+  it('totals the whole week, the days of the month before and after included', () => {
+    // 29 November 2026 is a Sunday; the week runs to Saturday 5 December
+    const weeks = buildWeeks('2026-12', [day('2026-11-30', '430.62', 6), day('2026-12-01', '387.10', 5)], [])
+    expect(weeks[0]).toMatchObject({ start: '2026-11-29', net: '817.72', trades: 11 })
+    const november = buildWeeks('2026-11', [day('2026-11-30', '430.62', 6), day('2026-12-01', '387.10', 5)], [])
+    expect(november[november.length - 1]).toMatchObject({ start: '2026-11-29', net: '817.72', trades: 11 })
   })
 
   it('totals each week exactly, counts its trades, and says nothing for a week with none', () => {

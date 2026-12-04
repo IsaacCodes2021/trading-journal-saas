@@ -1,7 +1,7 @@
 import { ApiError, api, unwrap, type ProblemBody } from '../api/client'
 import type { components } from '../api/schema'
 import type { Filters } from '../filters'
-import { monthRange } from '../calendar'
+import { gridRange, monthRange } from '../calendar'
 import { pluralize } from '../format'
 import { DAY_TRADES_LIMIT, type BatchLink, type DataSource, type ScreenshotRef, type TradesQuery } from './model'
 
@@ -89,13 +89,17 @@ export const apiSource: DataSource = {
   filterOptions: (signal) => unwrap(api.GET('/api/v1/filter-options', { signal })),
 
   // The month is the date range, so the server is given explicit days (they take the place of the filters' preset).
+  // The weeks shown run past the month's ends, so their days are asked for too, for the week totals only.
   async calendar(month, filters, signal) {
     const { start, end } = monthRange(month)
-    const [dashboard, notes] = await Promise.all([
+    const grid = gridRange(month)
+    const [dashboard, whole, notes] = await Promise.all([
       unwrap(api.GET('/api/v1/dashboard', { params: { query: { ...filterQuery(filters), start, end } }, signal })),
-      unwrap(api.GET('/api/v1/day-notes', { params: { query: { start, end } }, signal })),
+      unwrap(api.GET('/api/v1/dashboard', { params: { query: { ...filterQuery(filters), ...grid } }, signal })),
+      unwrap(api.GET('/api/v1/day-notes', { params: { query: grid }, signal })),
     ])
-    return { daily: dashboard.daily, summary: dashboard.summary, noted: notes.days }
+    const edges = whole.daily.filter((d) => d.day < start || d.day > end)
+    return { daily: dashboard.daily, summary: dashboard.summary, edges, noted: notes.days }
   },
 
   async day(day, filters, signal) {
