@@ -223,6 +223,14 @@ export interface CardTrade {
   points: string // per contract, positive = favourable
 }
 
+/** One of an account's trades on a day or week card: enough to tell a copy-traded trade from the others. */
+export interface CardAccountTrade {
+  symbol: string
+  direction: Direction
+  entry_at: string // ISO 8601 UTC
+  net_pnl: string
+}
+
 /** One account's part of a day or a week, for the card's account by account list. */
 export interface CardAccount {
   name: string
@@ -230,6 +238,7 @@ export interface CardAccount {
   contracts: number
   net_pnl: string
   net_points: string // its trades' points per contract, added up
+  trades: CardAccountTrade[] // in the order they closed
 }
 
 /** A trading day's (`start` = `end`) or a week's numbers for its share card, Sunday to Saturday, with the filters. */

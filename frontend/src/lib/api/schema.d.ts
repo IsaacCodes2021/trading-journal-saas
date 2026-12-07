@@ -2682,6 +2682,31 @@ export interface components {
             net_points: string;
             /** Trade Count */
             trade_count: number;
+            /** Trades */
+            trades: components["schemas"]["CardAccountTradeOut"][];
+        };
+        /**
+         * CardAccountTradeOut
+         * @description One of an account's trades, just enough for the card to tell a copy-traded trade from the others.
+         */
+        CardAccountTradeOut: {
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "long" | "short";
+            /**
+             * Entry At
+             * Format: date-time
+             */
+            entry_at: string;
+            /**
+             * Net Pnl
+             * @example -475.00
+             */
+            net_pnl: string;
+            /** Symbol */
+            symbol: string;
         };
         /**
          * CardTradeOut

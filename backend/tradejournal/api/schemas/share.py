@@ -31,6 +31,15 @@ class CardTradeOut(ApiModel):
     points: Price  # per contract, positive = favorable
 
 
+class CardAccountTradeOut(ApiModel):
+    """One of an account's trades, just enough for the card to tell a copy-traded trade from the others."""
+
+    symbol: str
+    direction: Direction
+    entry_at: datetime
+    net_pnl: Money
+
+
 class CardAccountOut(ApiModel):
     """One account's part of the day or week: a line of the card's account by account list."""
 
@@ -39,6 +48,7 @@ class CardAccountOut(ApiModel):
     contracts: int
     net_pnl: Money
     net_points: Price  # each of its trades' points per contract, added up
+    trades: list[CardAccountTradeOut]  # in the order they closed
 
 
 class PeriodCardOut(ApiModel):

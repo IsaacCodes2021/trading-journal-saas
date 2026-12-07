@@ -10,7 +10,7 @@ from .. import finance
 from ..queries import TradeRecord
 from .cents import cents
 from .dashboard import summary_of
-from .schemas.share import CardAccountOut, CardTradeOut, PeriodCardOut
+from .schemas.share import CardAccountOut, CardAccountTradeOut, CardTradeOut, PeriodCardOut
 
 
 def _card_trade(trade: TradeRecord | None) -> CardTradeOut | None:
@@ -57,6 +57,12 @@ def _by_account(trades: Sequence[TradeRecord]) -> list[CardAccountOut]:
             contracts=sum(t.total_qty for t in group),
             net_pnl=cents(sum((t.net_pnl for t in group), finance.ZERO)),
             net_points=sum((t.points for t in group), finance.ZERO),
+            trades=[
+                CardAccountTradeOut(
+                    symbol=t.symbol, direction=t.direction, entry_at=t.entry_at, net_pnl=cents(t.net_pnl)
+                )
+                for t in group
+            ],
         )
         for group in groups.values()
     ]

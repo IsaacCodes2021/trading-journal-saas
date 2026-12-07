@@ -175,6 +175,51 @@ function accountsText(names: readonly string[]): string {
   return names.length === 1 ? (names[0] ?? '') : `${names.length} accounts`
 }
 
+/** Copy-traded entries this close together (same contract, same side, other accounts) are one trade taken. */
+export const COPY_WINDOW_MS = 10_000
+
+interface TradesTaken {
+  count: number
+  wins: number
+  losses: number
+}
+
+/**
+ * The trades the person took, when two or more accounts were copy-traded: a trade copied across those accounts counts
+ * once, as a win or a loss by its copies' net P&L added up. Null when nothing is put together.
+ */
+export function tradesTaken(card: PeriodCard, copiedNames: readonly string[]): TradesTaken | null {
+  const copied = card.by_account.filter((a) => copiedNames.includes(a.name))
+  if (copied.length < 2) return null
+  const entries = copied
+    .flatMap((a) => a.trades.map((t) => ({ ...t, account: a.name, at: Date.parse(t.entry_at) })))
+    .sort((a, b) => a.at - b.at)
+  const groups: { first: (typeof entries)[number]; accounts: Set<string>; net: Decimal }[] = []
+  for (const e of entries) {
+    const group = groups.find(
+      (g) =>
+        g.first.symbol === e.symbol &&
+        g.first.direction === e.direction &&
+        !g.accounts.has(e.account) &&
+        e.at - g.first.at <= COPY_WINDOW_MS,
+    )
+    if (group) {
+      group.accounts.add(e.account)
+      group.net = group.net.plus(e.net_pnl)
+    } else groups.push({ first: e, accounts: new Set([e.account]), net: new Decimal(e.net_pnl) })
+  }
+  const tone = (v: Decimal) => (v.isPositive() && !v.isZero() ? 1 : v.isNegative() && !v.isZero() ? -1 : 0)
+  const count = (list: Decimal[], sign: number) => list.filter((v) => tone(v) === sign).length
+  const each = entries.map((e) => new Decimal(e.net_pnl))
+  const taken = groups.map((g) => g.net)
+  const s = card.summary
+  return {
+    count: s.trade_count - entries.length + groups.length,
+    wins: s.win_count - count(each, 1) + count(taken, 1),
+    losses: s.loss_count - count(each, -1) + count(taken, -1),
+  }
+}
+
 export function periodCardModel(
   card: PeriodCard,
   period: SharePeriod,
@@ -187,16 +232,23 @@ export function periodCardModel(
   const s = card.summary
   const result = pointsOnly ? `${formatPoints(card.net_points)} pts` : formatPnl(s.net_pnl)
 
+  // With copy-traded accounts put together, a copied trade counts once in the trades and the win rate.
+  const taken = (options.breakdown === 'accounts' ? tradesTaken(card, options.copied) : null) ?? {
+    count: s.trade_count,
+    wins: s.win_count,
+    losses: s.loss_count,
+  }
+  const decided = taken.wins + taken.losses
   const trades: CardLeg = {
     label: 'Trades',
-    value: s.trade_count.toLocaleString('en-US'),
-    sub: `${s.win_count} W · ${s.loss_count} L`,
+    value: taken.count.toLocaleString('en-US'),
+    sub: `${taken.wins} W · ${taken.losses} L`,
   }
   const size: CardLeg = { label: 'Contracts', value: card.contracts.toLocaleString('en-US'), sub: '' }
   const points: CardLeg = { label: 'Net points', value: formatPoints(card.net_points), sub: 'per contract' }
   const winRate: CardLeg = {
     label: 'Win rate',
-    value: s.win_rate === null ? '—' : formatPercent(s.win_rate, 0),
+    value: decided === 0 ? '—' : formatPercent(taken.wins / decided, 0),
     sub: '',
   }
   const days: CardLeg = {
