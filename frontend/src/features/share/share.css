@@ -899,6 +899,25 @@
   white-space: nowrap;
 }
 
+/* Up to four accounts take the place of the two trades, so each line is a little tighter. */
+.sc-accounts .sc-x {
+  padding: 6px 0;
+  row-gap: 1px;
+  line-height: 1.2;
+}
+
+.sc-acct-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+}
+
+.sc-accounts .sc-x-value {
+  font-size: 17px;
+}
+
 .sc-card--paper .sc-extremes {
   background: rgba(255, 255, 255, 0.55);
 }

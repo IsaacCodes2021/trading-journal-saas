@@ -53,6 +53,10 @@ const DAY: PeriodCard = {
   worst: trade(2, { net_pnl: '-434.40', points: '-10.75', entry_at: '2026-11-13T16:02:00Z' }),
   best_points: trade(3, { net_pnl: '580.00', points: '14.5', total_qty: 1 }),
   worst_points: trade(2, { net_pnl: '-434.40', points: '-10.75', entry_at: '2026-11-13T16:02:00Z' }),
+  by_account: [
+    { name: 'Lucid 100K', trade_count: 4, contracts: 9, net_pnl: '1400.00', net_points: '12.25' },
+    { name: 'Apex 150K', trade_count: 2, contracts: 5, net_pnl: '405.38', net_points: '17.6' },
+  ],
 }
 
 const WEEK: PeriodCard = {
@@ -64,7 +68,14 @@ const WEEK: PeriodCard = {
   best: trade(1, { trade_day: '2026-12-02', entry_at: '2026-12-02T14:42:18Z', net_pnl: '1215.00', points: '6.1' }),
 }
 
-const ALL_ON: PeriodOptions = { style: 'gold', notes: true, account: true, signature: true, amounts: 'dollars' }
+const ALL_ON: PeriodOptions = {
+  style: 'gold',
+  breakdown: 'trades',
+  notes: true,
+  account: true,
+  signature: true,
+  amounts: 'dollars',
+}
 const ctx = { username: 'Trader_Joe', timeZone: 'America/New_York' }
 const day = { kind: 'day', start: '2026-11-13' } as const
 const week = { kind: 'week', start: '2026-11-29' } as const
@@ -203,5 +214,64 @@ describe('a week’s card', () => {
 
   it('never carries a note, even one passed in', () => {
     expect(periodCardModel(WEEK, week, ALL_ON, ctx, '<p>Not for a week</p>').notes).toBeNull()
+  })
+})
+
+describe('the account by account breakdown', () => {
+  const byAccount = { ...ALL_ON, breakdown: 'accounts' } as const
+
+  it('takes the place of the best and worst trades, one line per account, best first', () => {
+    const card = periodCardModel(DAY, day, byAccount, ctx)
+    expect(card.extremes).toBeNull()
+    expect(card.accounts).toEqual([
+      { name: 'Lucid 100K', trades: '4 trades', value: '+$1,400.00', sub: '+12.25 pts · 9 contracts', tone: 'pos' },
+      { name: 'Apex 150K', trades: '2 trades', value: '+$405.38', sub: '+17.60 pts · 5 contracts', tone: 'pos' },
+    ])
+    expect(periodCardModel(DAY, day, ALL_ON, ctx).accounts).toBeNull()
+  })
+
+  it('in Points only, ranks the accounts by points and shows no dollars', () => {
+    const card = periodCardModel(DAY, day, { ...byAccount, amounts: 'points' }, ctx)
+    expect(card.accounts?.map((a) => [a.name, a.value, a.sub])).toEqual([
+      ['Apex 150K', '+17.60 pts', '5 contracts'],
+      ['Lucid 100K', '+12.25 pts', '9 contracts'],
+    ])
+    expect(JSON.stringify(card)).not.toContain('$')
+  })
+
+  it('has one line less under a day note', () => {
+    const many = {
+      ...DAY,
+      by_account: ['A', 'B', 'C', 'D'].map((name) => ({
+        name,
+        trade_count: 1,
+        contracts: 1,
+        net_pnl: '10.00',
+        net_points: '1',
+      })),
+    }
+    expect(periodCardModel(many, day, byAccount, ctx).accounts).toHaveLength(4)
+    const lines = periodCardModel(many, day, byAccount, ctx, '<p>Patient day.</p>').accounts
+    expect(lines?.map((a) => a.name)).toEqual(['A', 'B', '2 more accounts'])
+  })
+
+  it('folds the accounts past the room into one line that adds them up', () => {
+    const many = {
+      ...DAY,
+      by_account: [
+        { name: 'LFF 001', trade_count: 1, contracts: 1, net_pnl: '300.00', net_points: '3' },
+        { name: 'LFF 002', trade_count: 1, contracts: 1, net_pnl: '200.00', net_points: '2' },
+        { name: 'LFF 003', trade_count: 1, contracts: 1, net_pnl: '100.00', net_points: '1' },
+        { name: 'LFF 004', trade_count: 2, contracts: 3, net_pnl: '50.00', net_points: '0.5' },
+        { name: 'LFF 005', trade_count: 1, contracts: 1, net_pnl: '-80.00', net_points: '-1' },
+      ],
+    }
+    const lines = periodCardModel(many, day, byAccount, ctx).accounts
+    expect(lines?.map((a) => [a.name, a.trades, a.value, a.tone])).toEqual([
+      ['LFF 001', '1 trade', '+$300.00', 'pos'],
+      ['LFF 002', '1 trade', '+$200.00', 'pos'],
+      ['LFF 003', '1 trade', '+$100.00', 'pos'],
+      ['2 more accounts', '3 trades', `${MINUS}$30.00`, 'neg'],
+    ])
   })
 })

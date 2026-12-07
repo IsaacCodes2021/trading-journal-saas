@@ -1,5 +1,6 @@
+import Decimal from 'decimal.js'
 import { weekLabel } from '../../lib/calendar'
-import type { CardTrade, PeriodCard, SharePeriod } from '../../lib/data/model'
+import type { CardAccount, CardTrade, PeriodCard, SharePeriod } from '../../lib/data/model'
 import {
   formatAmount,
   formatHourMinute,
@@ -14,6 +15,7 @@ import {
   cardNumber,
   notesText,
   type Amounts,
+  type CardAccountLine,
   type CardContext,
   type CardExtreme,
   type CardLeg,
@@ -26,8 +28,12 @@ import {
  * the options picked in the pop-up, the username and the viewer's time zone.
  */
 
+/** What the box under the numbers holds: the best and worst trades, or the result account by account. */
+export type Breakdown = 'trades' | 'accounts'
+
 export interface PeriodOptions {
   style: CardStyle
+  breakdown: Breakdown
   notes: boolean // the day's note; a week has none
   account: boolean
   signature: boolean
@@ -61,6 +67,45 @@ function extremes(card: PeriodCard, pointsOnly: boolean, week: boolean, timeZone
   if (!best || !worst) return null
   if (card.summary.trade_count === 1) return [line('Only trade', best, pointsOnly, week, timeZone)]
   return [line('Best trade', best, pointsOnly, week, timeZone), line('Worst trade', worst, pointsOnly, week, timeZone)]
+}
+
+/** Room for this many account lines, one fewer under a day's note; with more accounts, the last line adds up the rest. */
+export const accountRoom = (withNote: boolean) => (withNote ? 3 : 4)
+
+const tradesText = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'trade' : 'trades'}`
+
+function accountLine(name: string, a: Omit<CardAccount, 'name'>, pointsOnly: boolean): CardAccountLine {
+  const points = `${formatPoints(a.net_points)} pts`
+  return {
+    name,
+    trades: tradesText(a.trade_count),
+    value: pointsOnly ? points : formatPnl(a.net_pnl),
+    sub: pointsOnly ? contracts(a.contracts) : `${points} · ${contracts(a.contracts)}`,
+    tone: pnlTone(pointsOnly ? a.net_points : a.net_pnl),
+  }
+}
+
+/** Each account's result, the best first (by points in Points only); past the room, the rest as one line. */
+function accountLines(card: PeriodCard, pointsOnly: boolean, room: number): CardAccountLine[] | null {
+  if (card.by_account.length === 0) return null
+  const sorted = pointsOnly
+    ? [...card.by_account].sort((a, b) => new Decimal(b.net_points).comparedTo(a.net_points))
+    : card.by_account
+  if (sorted.length <= room) return sorted.map((a) => accountLine(a.name, a, pointsOnly))
+  const shown = sorted.slice(0, room - 1)
+  const rest = sorted.slice(room - 1)
+  const sum = (pick: (a: CardAccount) => string) =>
+    rest.reduce((total, a) => total.plus(pick(a)), new Decimal(0)).toString()
+  const folded = {
+    trade_count: rest.reduce((n, a) => n + a.trade_count, 0),
+    contracts: rest.reduce((n, a) => n + a.contracts, 0),
+    net_pnl: sum((a) => a.net_pnl),
+    net_points: sum((a) => a.net_points),
+  }
+  return [
+    ...shown.map((a) => accountLine(a.name, a, pointsOnly)),
+    accountLine(`${rest.length} more accounts`, folded, pointsOnly),
+  ]
 }
 
 function accountsText(names: readonly string[]): string {
@@ -121,7 +166,8 @@ export function periodCardModel(
     resultLong: result.length > 10,
     sub: pointsOnly ? 'per contract, added up' : `Gross ${formatPnl(s.gross_pnl)} · Fees ${formatAmount(s.fees)}`,
     legs,
-    extremes: extremes(card, pointsOnly, week, timeZone),
+    extremes: options.breakdown === 'trades' ? extremes(card, pointsOnly, week, timeZone) : null,
+    accounts: options.breakdown === 'accounts' ? accountLines(card, pointsOnly, accountRoom(notes !== '')) : null,
     pointsOnly,
     shot: false,
     notes: notes === '' ? null : notes,

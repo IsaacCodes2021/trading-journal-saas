@@ -31,6 +31,16 @@ class CardTradeOut(ApiModel):
     points: Price  # per contract, positive = favorable
 
 
+class CardAccountOut(ApiModel):
+    """One account's part of the day or week: a line of the card's account by account list."""
+
+    name: str
+    trade_count: int
+    contracts: int
+    net_pnl: Money
+    net_points: Price  # each of its trades' points per contract, added up
+
+
 class PeriodCardOut(ApiModel):
     """A trading day (`start` = `end`) or a week, Sunday to Saturday, with the filters applied."""
 
@@ -47,3 +57,5 @@ class PeriodCardOut(ApiModel):
     worst: CardTradeOut | None
     best_points: CardTradeOut | None  # by points per contract
     worst_points: CardTradeOut | None
+    # One line per account, the best net P&L first (by name on a tie); a follower's copies count for the follower.
+    by_account: list[CardAccountOut]

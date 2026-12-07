@@ -2662,6 +2662,28 @@ export interface components {
             payouts: string;
         };
         /**
+         * CardAccountOut
+         * @description One account's part of the day or week: a line of the card's account by account list.
+         */
+        CardAccountOut: {
+            /** Contracts */
+            contracts: number;
+            /** Name */
+            name: string;
+            /**
+             * Net Pnl
+             * @example -475.00
+             */
+            net_pnl: string;
+            /**
+             * Net Points
+             * @example -475.00
+             */
+            net_points: string;
+            /** Trade Count */
+            trade_count: number;
+        };
+        /**
          * CardTradeOut
          * @description One trade as a day or week card names it: the best or the worst of them.
          */
@@ -3898,6 +3920,8 @@ export interface components {
             accounts: string[];
             best: components["schemas"]["CardTradeOut"] | null;
             best_points: components["schemas"]["CardTradeOut"] | null;
+            /** By Account */
+            by_account: components["schemas"]["CardAccountOut"][];
             /** Contracts */
             contracts: number;
             /**

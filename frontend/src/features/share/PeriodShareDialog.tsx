@@ -12,12 +12,18 @@ import { hasNarrowingFilters, type Filters } from '../../lib/filters'
 import { CARD_STYLES, notesText } from './cardModel'
 import { AMOUNTS, rememberedStyle, rememberStyle, SaveActions, Segment } from './dialogParts'
 import { cardToBlob, periodFileName } from './exportImage'
-import { periodCardModel, type PeriodOptions } from './periodModel'
+import { accountRoom, periodCardModel, type Breakdown, type PeriodOptions } from './periodModel'
 import { CardPreview, ShareCard } from './ShareCard'
+
+const BREAKDOWNS: readonly { value: Breakdown; label: string }[] = [
+  { value: 'trades', label: 'Best and worst trade' },
+  { value: 'accounts', label: 'By account' },
+]
 
 /**
  * "Share day" and "Share week": a certificate-style picture of one trading day or one week (Sunday to Saturday), in the
- * trade card's styles, with its result, trades, contracts, net points and its best and worst trades. The numbers follow
+ * trade card's styles, with its result, trades, contracts, net points and its best and worst trades (or, picked instead,
+ * its result account by account). The numbers follow
  * the calendar's filters. The options live only while the pop-up is open; the image is made on the device.
  */
 export default function PeriodShareDialog({
@@ -40,6 +46,7 @@ export default function PeriodShareDialog({
   const noteText = useMemo(() => notesText(noteHtml), [noteHtml])
   const [options, setOptions] = useState<PeriodOptions>(() => ({
     style: rememberedStyle(),
+    breakdown: 'trades',
     notes: true, // shown once the note has loaded, if there is one
     account: true,
     signature: username !== null,
@@ -52,6 +59,7 @@ export default function PeriodShareDialog({
   const when = week ? `the week of ${weekLabel(period.start)}` : dayLabel(period.start)
   const filtered = hasNarrowingFilters(filters)
   const data = card.data
+  const room = accountRoom(!week && options.notes && noteText !== '')
   const model =
     data && data.summary.trade_count > 0
       ? periodCardModel(data, period, options, { username, timeZone }, noteHtml)
@@ -113,6 +121,23 @@ export default function PeriodShareDialog({
                   rememberStyle(style)
                 }}
               />
+            </fieldset>
+            <fieldset>
+              <legend>Breakdown</legend>
+              <Segment
+                label="Breakdown"
+                options={BREAKDOWNS}
+                value={options.breakdown}
+                onChange={(breakdown) => set({ breakdown })}
+              />
+              {options.breakdown === 'accounts' ? (
+                <p className="sc-fine">
+                  Each account's result, best first.
+                  {data.by_account.length > room
+                    ? ` The card has room for ${room} lines, so the last one adds up the other ${data.by_account.length - room + 1} accounts.`
+                    : ''}
+                </p>
+              ) : null}
             </fieldset>
             <fieldset>
               <legend>On the card</legend>

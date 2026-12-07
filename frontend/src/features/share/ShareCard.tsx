@@ -267,6 +267,18 @@ export function ShareCard({
               ))}
             </div>
           ) : null}
+          {model.accounts ? (
+            <div className="sc-extremes sc-accounts">
+              {model.accounts.map((a) => (
+                <div className="sc-x" key={a.name}>
+                  <span className="sc-x-sym sc-acct-name">{a.name}</span>
+                  <span className={cx('sc-x-value', `sc-x--${a.tone}`)}>{a.value}</span>
+                  <span className="sc-x-when">{a.trades}</span>
+                  <span className="sc-x-sub">{a.sub}</span>
+                </div>
+              ))}
+            </div>
+          ) : null}
           {model.shot ? (
             <div className="sc-shot">
               <ShotWindow picture={picture} onSize={onShotSize} />

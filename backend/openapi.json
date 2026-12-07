@@ -2276,6 +2276,48 @@
         "title": "BusinessTotalsOut",
         "type": "object"
       },
+      "CardAccountOut": {
+        "description": "One account's part of the day or week: a line of the card's account by account list.",
+        "properties": {
+          "contracts": {
+            "title": "Contracts",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "net_pnl": {
+            "examples": [
+              "-475.00"
+            ],
+            "pattern": "^-?\\d+(\\.\\d+)?$",
+            "title": "Net Pnl",
+            "type": "string"
+          },
+          "net_points": {
+            "examples": [
+              "-475.00"
+            ],
+            "pattern": "^-?\\d+(\\.\\d+)?$",
+            "title": "Net Points",
+            "type": "string"
+          },
+          "trade_count": {
+            "title": "Trade Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "trade_count",
+          "contracts",
+          "net_pnl",
+          "net_points"
+        ],
+        "title": "CardAccountOut",
+        "type": "object"
+      },
       "CardTradeOut": {
         "description": "One trade as a day or week card names it: the best or the worst of them.",
         "properties": {
@@ -5386,6 +5428,13 @@
               }
             ]
           },
+          "by_account": {
+            "items": {
+              "$ref": "#/components/schemas/CardAccountOut"
+            },
+            "title": "By Account",
+            "type": "array"
+          },
           "contracts": {
             "title": "Contracts",
             "type": "integer"
@@ -5447,7 +5496,8 @@
           "best",
           "worst",
           "best_points",
-          "worst_points"
+          "worst_points",
+          "by_account"
         ],
         "title": "PeriodCardOut",
         "type": "object"

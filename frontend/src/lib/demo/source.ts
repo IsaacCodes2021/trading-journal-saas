@@ -2,6 +2,7 @@ import Decimal from 'decimal.js'
 import { gridRange, parseMonth, shiftDay, weekStart } from '../calendar'
 import type {
   CalendarMonth,
+  CardAccount,
   CardTrade,
   DashboardData,
   DataSource,
@@ -92,6 +93,24 @@ function extreme(trades: readonly TradeRow[], value: (t: TradeRow) => string, be
   return { id, symbol, direction, trade_day, entry_at, total_qty, net_pnl, points: pointsFor(found) }
 }
 
+/** Each account's part of a card's trades, the best net P&L first, as `api/period_card.py` sorts them. */
+function byAccount(trades: readonly TradeRow[]): CardAccount[] {
+  const groups = new Map<number, TradeRow[]>()
+  for (const t of trades) groups.set(t.account.id, [...(groups.get(t.account.id) ?? []), t])
+  return [...groups.values()]
+    .map((group) => ({
+      name: group[0]?.account.name ?? '',
+      trade_count: group.length,
+      contracts: group.reduce((total, t) => total + t.total_qty, 0),
+      net_pnl: group.reduce((total, t) => total.plus(t.net_pnl), new Decimal(0)).toFixed(2),
+      net_points: group.reduce((total, t) => total.plus(pointsFor(t)), new Decimal(0)).toString(),
+    }))
+    .sort(
+      (a, b) =>
+        new Decimal(b.net_pnl).comparedTo(a.net_pnl) || a.name.toLowerCase().localeCompare(b.name.toLowerCase()),
+    )
+}
+
 /** A day's or week's share card, as the server builds it (`api/period_card.py`). */
 function periodCard(period: SharePeriod, filters: Filters): PeriodCard {
   const end = period.kind === 'day' ? period.start : shiftDay(period.start, 6)
@@ -114,6 +133,7 @@ function periodCard(period: SharePeriod, filters: Filters): PeriodCard {
     worst: extreme(trades, (t) => t.net_pnl, false),
     best_points: extreme(trades, pointsFor, true),
     worst_points: extreme(trades, pointsFor, false),
+    by_account: byAccount(trades),
   }
 }
 
