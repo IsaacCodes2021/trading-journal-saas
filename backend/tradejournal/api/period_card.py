@@ -10,7 +10,7 @@ from .. import finance
 from ..queries import TradeRecord
 from .cents import cents
 from .dashboard import summary_of
-from .schemas.share import CardTradeOut, PeriodCardOut
+from .schemas.share import CardAccountOut, CardTradeOut, PeriodCardOut
 
 
 def _card_trade(trade: TradeRecord | None) -> CardTradeOut | None:
@@ -46,6 +46,23 @@ def _bottom(trades: Sequence[TradeRecord], key: Callable[[TradeRecord], Decimal]
     return _card_trade(min(trades, key=key)) if trades else None
 
 
+def _by_account(trades: Sequence[TradeRecord]) -> list[CardAccountOut]:
+    groups: dict[int, list[TradeRecord]] = {}
+    for t in trades:
+        groups.setdefault(t.account_id, []).append(t)
+    lines = [
+        CardAccountOut(
+            name=group[0].account_name,
+            trade_count=len(group),
+            contracts=sum(t.total_qty for t in group),
+            net_pnl=cents(sum((t.net_pnl for t in group), finance.ZERO)),
+            net_points=sum((t.points for t in group), finance.ZERO),
+        )
+        for group in groups.values()
+    ]
+    return sorted(lines, key=lambda a: (-a.net_pnl, a.name.lower()))
+
+
 def build_period_card(trades: Sequence[TradeRecord], start: date, end: date, *, number: int) -> PeriodCardOut:
     """`trades` in the order they closed, as `queries.load_trades` returns them."""
     return PeriodCardOut(
@@ -60,4 +77,5 @@ def build_period_card(trades: Sequence[TradeRecord], start: date, end: date, *, 
         worst=_bottom(trades, _net),
         best_points=_top(trades, _points),
         worst_points=_bottom(trades, _points),
+        by_account=_by_account(trades),
     )

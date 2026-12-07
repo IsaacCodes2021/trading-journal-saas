@@ -106,3 +106,16 @@ def test_with_no_trades_there_is_nothing_to_name():
     assert body["summary"]["trade_count"] == 0 and body["contracts"] == 0 and body["net_points"] == "0"
     assert [body[k] for k in ("best", "worst", "best_points", "worst_points")] == [None] * 4
     assert body["accounts"] == []
+    assert body["by_account"] == []
+
+
+def test_by_account_adds_up_each_account_best_first():
+    trades = [
+        trade("-50.00", "-2", n=0, qty=2, account="Apex 07"),
+        trade("120.00", "6", n=1, qty=1, account="lucid 01"),
+        trade("30.00", "1.5", n=2, qty=3, account="Apex 07"),
+    ]
+    assert card(trades)["by_account"] == [
+        {"name": "lucid 01", "trade_count": 1, "contracts": 1, "net_pnl": "120.00", "net_points": "6"},
+        {"name": "Apex 07", "trade_count": 2, "contracts": 5, "net_pnl": "-20.00", "net_points": "-0.5"},
+    ]

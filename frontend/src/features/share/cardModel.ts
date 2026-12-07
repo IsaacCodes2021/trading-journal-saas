@@ -59,6 +59,15 @@ export interface CardExtreme {
   tone: Tone
 }
 
+/** A day or week card's line for one account, in the account by account list. */
+export interface CardAccountLine {
+  name: string // "LFF 005"; "3 more accounts" for the ones folded together
+  trades: string // "4 trades"
+  value: string // "+$450.00", or "+18.25 pts" in Points only
+  sub: string // "+18.25 pts · 6 contracts", or "6 contracts"
+  tone: Tone
+}
+
 export interface CardModel {
   kind: CardKind
   style: CardStyle
@@ -75,6 +84,7 @@ export interface CardModel {
   sub: string
   legs: CardLeg[]
   extremes: CardExtreme[] | null // a day or week card's best and worst trades, in the screenshot's place
+  accounts: CardAccountLine[] | null // or, picked instead, its result account by account
   pointsOnly: boolean
   shot: boolean
   notes: string | null
@@ -156,6 +166,7 @@ export function cardModel(trade: TradeDetail, options: CardOptions, { username, 
     sub: pointsOnly ? 'per contract' : `Gross ${formatPnl(trade.gross_pnl)} · Fees ${formatAmount(trade.fees)}`,
     legs,
     extremes: null,
+    accounts: null,
     pointsOnly,
     shot: options.shot,
     notes: notes === '' ? null : notes,

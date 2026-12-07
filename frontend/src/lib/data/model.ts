@@ -223,6 +223,15 @@ export interface CardTrade {
   points: string // per contract, positive = favourable
 }
 
+/** One account's part of a day or a week, for the card's account by account list. */
+export interface CardAccount {
+  name: string
+  trade_count: number
+  contracts: number
+  net_pnl: string
+  net_points: string // its trades' points per contract, added up
+}
+
 /** A trading day's (`start` = `end`) or a week's numbers for its share card, Sunday to Saturday, with the filters. */
 export interface PeriodCard {
   start: string
@@ -236,6 +245,7 @@ export interface PeriodCard {
   worst: CardTrade | null
   best_points: CardTrade | null // by points per contract
   worst_points: CardTrade | null
+  by_account: CardAccount[] // one per account, the best net P&L first (by name on a tie)
 }
 
 /** What a day or week share card is about: a trading day, or the week that starts on Sunday `start`. */
