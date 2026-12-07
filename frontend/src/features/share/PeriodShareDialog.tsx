@@ -47,6 +47,7 @@ export default function PeriodShareDialog({
   const [options, setOptions] = useState<PeriodOptions>(() => ({
     style: rememberedStyle(),
     breakdown: 'trades',
+    copied: [],
     notes: true, // shown once the note has loaded, if there is one
     account: true,
     signature: username !== null,
@@ -60,6 +61,9 @@ export default function PeriodShareDialog({
   const filtered = hasNarrowingFilters(filters)
   const data = card.data
   const room = accountRoom(!week && options.notes && noteText !== '')
+  // The lines the account list needs: the copy-traded accounts (two or more) take one between them.
+  const copiedHere = data ? data.by_account.filter((a) => options.copied.includes(a.name)).length : 0
+  const lineCount = data ? data.by_account.length - (copiedHere >= 2 ? copiedHere - 1 : 0) : 0
   const model =
     data && data.summary.trade_count > 0
       ? periodCardModel(data, period, options, { username, timeZone }, noteHtml)
@@ -133,10 +137,33 @@ export default function PeriodShareDialog({
               {options.breakdown === 'accounts' ? (
                 <p className="sc-fine">
                   Each account's result, best first.
-                  {data.by_account.length > room
-                    ? ` The card has room for ${room} lines, so the last one adds up the other ${data.by_account.length - room + 1} accounts.`
-                    : ''}
+                  {lineCount > room ? ` The card has room for ${room} lines, so the last one adds up the rest.` : ''}
                 </p>
+              ) : null}
+              {options.breakdown === 'accounts' && data.by_account.length >= 2 ? (
+                <div className="sc-copied">
+                  <p className="sc-fine">
+                    Copy-traded accounts share one line: one account's result times how many. Pick two or more.
+                  </p>
+                  <div className="sc-checks sc-copied-list" role="group" aria-label="Copy-traded accounts">
+                    {data.by_account.map((a) => (
+                      <label key={a.name}>
+                        <input
+                          type="checkbox"
+                          checked={options.copied.includes(a.name)}
+                          onChange={(e) =>
+                            set({
+                              copied: e.target.checked
+                                ? [...options.copied, a.name]
+                                : options.copied.filter((name) => name !== a.name),
+                            })
+                          }
+                        />{' '}
+                        {a.name}
+                      </label>
+                    ))}
+                  </div>
+                </div>
               ) : null}
             </fieldset>
             <fieldset>

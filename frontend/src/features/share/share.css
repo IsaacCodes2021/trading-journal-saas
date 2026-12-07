@@ -918,6 +918,12 @@
   font-size: 17px;
 }
 
+/* The pop-up's list of accounts to put together; an all-accounts import can bring dozens. */
+.sc-copied-list {
+  max-height: 168px;
+  overflow-y: auto;
+}
+
 .sc-card--paper .sc-extremes {
   background: rgba(255, 255, 255, 0.55);
 }
