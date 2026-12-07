@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CardTrade, PeriodCard, SummaryStats } from '../../lib/data/model'
-import { periodCardModel, type PeriodOptions } from './periodModel'
+import { copiedName, periodCardModel, type PeriodOptions } from './periodModel'
 
 const MINUS = '−'
 
@@ -75,6 +75,7 @@ const ALL_ON: PeriodOptions = {
   account: true,
   signature: true,
   amounts: 'dollars',
+  copied: [],
 }
 const ctx = { username: 'Trader_Joe', timeZone: 'America/New_York' }
 const day = { kind: 'day', start: '2026-11-13' } as const
@@ -273,5 +274,68 @@ describe('the account by account breakdown', () => {
       ['LFF 003', '1 trade', '+$100.00', 'pos'],
       ['2 more accounts', '3 trades', `${MINUS}$30.00`, 'neg'],
     ])
+  })
+})
+
+describe('copy-traded accounts', () => {
+  const COPIED = {
+    ...DAY,
+    by_account: [
+      { name: 'Apex 50K', trade_count: 1, contracts: 1, net_pnl: '150.00', net_points: '3' },
+      { name: 'LFF 001', trade_count: 2, contracts: 2, net_pnl: '-498.00', net_points: '-10' },
+      { name: 'LFF 002', trade_count: 2, contracts: 2, net_pnl: '-500.00', net_points: '-10' },
+      { name: 'LFF 003', trade_count: 2, contracts: 2, net_pnl: '-502.00', net_points: '-10' },
+    ],
+  }
+  const picked = { ...ALL_ON, breakdown: 'accounts', copied: ['LFF 001', 'LFF 002', 'LFF 003'] } as const
+
+  it('share one line: one account’s average times how many, with the total underneath', () => {
+    expect(periodCardModel(COPIED, day, picked, ctx).accounts).toEqual([
+      { name: 'Apex 50K', trades: '1 trade', value: '+$150.00', sub: '+3.00 pts · 1 contract', tone: 'pos' },
+      {
+        name: 'LFF 001, 002, 003',
+        trades: '2 trades each',
+        value: `${MINUS}$500.00 × 3`,
+        sub: `${MINUS}$1,500.00 in all · 6 contracts`,
+        tone: 'neg',
+      },
+    ])
+  })
+
+  it('in Points only, average the points', () => {
+    const line = periodCardModel(COPIED, day, { ...picked, amounts: 'points' }, ctx).accounts?.[1]
+    expect([line?.value, line?.sub]).toEqual([`${MINUS}10.00 pts × 3`, `${MINUS}30.00 pts in all · 6 contracts`])
+  })
+
+  it('need two or more picked on this card to be put together', () => {
+    const one = periodCardModel(COPIED, day, { ...picked, copied: ['LFF 001', 'Gone 99'] }, ctx).accounts
+    expect(one?.map((a) => a.name)).toEqual(['Apex 50K', 'LFF 001', 'LFF 002', 'LFF 003'])
+  })
+
+  it('count as one line, so they make room for the others', () => {
+    const many = {
+      ...COPIED,
+      by_account: [
+        ...COPIED.by_account,
+        { name: 'Topstep 1', trade_count: 1, contracts: 1, net_pnl: '20.00', net_points: '1' },
+        { name: 'Topstep 2', trade_count: 1, contracts: 1, net_pnl: '10.00', net_points: '0.5' },
+      ],
+    }
+    expect(periodCardModel(many, day, picked, ctx).accounts?.map((a) => a.name)).toEqual([
+      'Apex 50K',
+      'Topstep 1',
+      'Topstep 2',
+      'LFF 001, 002, 003',
+    ])
+  })
+})
+
+describe('a copy-traded line’s name', () => {
+  it('says once what the names start with, cutting only at a space, "#", "-" or "_"', () => {
+    expect(copiedName(['LFF 001', 'LFF 002', 'LFF 003'])).toBe('LFF 001, 002, 003')
+    expect(copiedName(['Apex 50K #1', 'Apex 50K #2'])).toBe('Apex 50K #1, #2')
+    expect(copiedName(['LFF-0011', 'LFF-0012'])).toBe('LFF-0011, 0012')
+    expect(copiedName(['Apex 07', 'Lucid 01'])).toBe('Apex 07, Lucid 01')
+    expect(copiedName(['Acct1', 'Acct2'])).toBe('Acct1, Acct2')
   })
 })
