@@ -143,7 +143,8 @@ export default function PeriodShareDialog({
               {options.breakdown === 'accounts' && data.by_account.length >= 2 ? (
                 <div className="sc-copied">
                   <p className="sc-fine">
-                    Copy-traded accounts share one line: one account's result times how many. Pick two or more.
+                    Copy-traded accounts share one line: one account's result times how many. Pick two or more. A trade
+                    copied across them counts once in Trades and Win rate.
                   </p>
                   <div className="sc-checks sc-copied-list" role="group" aria-label="Copy-traded accounts">
                     {data.by_account.map((a) => (

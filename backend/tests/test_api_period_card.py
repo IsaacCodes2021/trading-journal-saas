@@ -115,7 +115,13 @@ def test_by_account_adds_up_each_account_best_first():
         trade("120.00", "6", n=1, qty=1, account="lucid 01"),
         trade("30.00", "1.5", n=2, qty=3, account="Apex 07"),
     ]
-    assert card(trades)["by_account"] == [
+    lines = card(trades)["by_account"]
+    assert [{k: v for k, v in a.items() if k != "trades"} for a in lines] == [
         {"name": "lucid 01", "trade_count": 1, "contracts": 1, "net_pnl": "120.00", "net_points": "6"},
         {"name": "Apex 07", "trade_count": 2, "contracts": 5, "net_pnl": "-20.00", "net_points": "-0.5"},
+    ]
+    # Each account's own trades, in the order they closed, for the card to spot copy-traded ones.
+    assert lines[1]["trades"] == [
+        {"symbol": "NQZ6", "direction": "long", "entry_at": "2026-11-13T14:59:00Z", "net_pnl": "-50.00"},
+        {"symbol": "NQZ6", "direction": "long", "entry_at": "2026-11-13T15:01:00Z", "net_pnl": "30.00"},
     ]

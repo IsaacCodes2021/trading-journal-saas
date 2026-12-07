@@ -104,6 +104,12 @@ function byAccount(trades: readonly TradeRow[]): CardAccount[] {
       contracts: group.reduce((total, t) => total + t.total_qty, 0),
       net_pnl: group.reduce((total, t) => total.plus(t.net_pnl), new Decimal(0)).toFixed(2),
       net_points: group.reduce((total, t) => total.plus(pointsFor(t)), new Decimal(0)).toString(),
+      trades: group.map((t) => ({
+        symbol: t.symbol,
+        direction: t.direction,
+        entry_at: t.entry_at,
+        net_pnl: new Decimal(t.net_pnl).toFixed(2),
+      })),
     }))
     .sort(
       (a, b) =>

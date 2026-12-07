@@ -2306,6 +2306,13 @@
           "trade_count": {
             "title": "Trade Count",
             "type": "integer"
+          },
+          "trades": {
+            "items": {
+              "$ref": "#/components/schemas/CardAccountTradeOut"
+            },
+            "title": "Trades",
+            "type": "array"
           }
         },
         "required": [
@@ -2313,9 +2320,48 @@
           "trade_count",
           "contracts",
           "net_pnl",
-          "net_points"
+          "net_points",
+          "trades"
         ],
         "title": "CardAccountOut",
+        "type": "object"
+      },
+      "CardAccountTradeOut": {
+        "description": "One of an account's trades, just enough for the card to tell a copy-traded trade from the others.",
+        "properties": {
+          "direction": {
+            "enum": [
+              "long",
+              "short"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "entry_at": {
+            "format": "date-time",
+            "title": "Entry At",
+            "type": "string"
+          },
+          "net_pnl": {
+            "examples": [
+              "-475.00"
+            ],
+            "pattern": "^-?\\d+(\\.\\d+)?$",
+            "title": "Net Pnl",
+            "type": "string"
+          },
+          "symbol": {
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "symbol",
+          "direction",
+          "entry_at",
+          "net_pnl"
+        ],
+        "title": "CardAccountTradeOut",
         "type": "object"
       },
       "CardTradeOut": {

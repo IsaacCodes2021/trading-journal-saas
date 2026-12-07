@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { CardTrade, PeriodCard, SummaryStats } from '../../lib/data/model'
-import { copiedName, periodCardModel, type PeriodOptions } from './periodModel'
+import { copiedName, periodCardModel, tradesTaken, type PeriodOptions } from './periodModel'
 
 const MINUS = '−'
 
@@ -54,8 +54,8 @@ const DAY: PeriodCard = {
   best_points: trade(3, { net_pnl: '580.00', points: '14.5', total_qty: 1 }),
   worst_points: trade(2, { net_pnl: '-434.40', points: '-10.75', entry_at: '2026-11-13T16:02:00Z' }),
   by_account: [
-    { name: 'Lucid 100K', trade_count: 4, contracts: 9, net_pnl: '1400.00', net_points: '12.25' },
-    { name: 'Apex 150K', trade_count: 2, contracts: 5, net_pnl: '405.38', net_points: '17.6' },
+    { name: 'Lucid 100K', trade_count: 4, contracts: 9, net_pnl: '1400.00', net_points: '12.25', trades: [] },
+    { name: 'Apex 150K', trade_count: 2, contracts: 5, net_pnl: '405.38', net_points: '17.6', trades: [] },
   ],
 }
 
@@ -142,7 +142,7 @@ describe('a day’s card', () => {
 
   it('takes its colour from the figure it shows', () => {
     // Down in money after fees, up in points: the foil follows what the card says.
-    const feesDay = { ...DAY, summary: { ...SUMMARY, net_pnl: '-6.40' }, net_points: '0.5' }
+    const feesDay = { ...DAY, summary: { ...SUMMARY, net_pnl: '-6.40' }, net_points: '0.5', trades: [] }
     expect(periodCardModel(feesDay, day, ALL_ON, ctx).tone).toBe('neg')
     expect(periodCardModel(feesDay, day, { ...ALL_ON, amounts: 'points' }, ctx).tone).toBe('pos')
   })
@@ -249,6 +249,7 @@ describe('the account by account breakdown', () => {
         contracts: 1,
         net_pnl: '10.00',
         net_points: '1',
+        trades: [],
       })),
     }
     expect(periodCardModel(many, day, byAccount, ctx).accounts).toHaveLength(4)
@@ -260,11 +261,11 @@ describe('the account by account breakdown', () => {
     const many = {
       ...DAY,
       by_account: [
-        { name: 'LFF 001', trade_count: 1, contracts: 1, net_pnl: '300.00', net_points: '3' },
-        { name: 'LFF 002', trade_count: 1, contracts: 1, net_pnl: '200.00', net_points: '2' },
-        { name: 'LFF 003', trade_count: 1, contracts: 1, net_pnl: '100.00', net_points: '1' },
-        { name: 'LFF 004', trade_count: 2, contracts: 3, net_pnl: '50.00', net_points: '0.5' },
-        { name: 'LFF 005', trade_count: 1, contracts: 1, net_pnl: '-80.00', net_points: '-1' },
+        { name: 'LFF 001', trade_count: 1, contracts: 1, net_pnl: '300.00', net_points: '3', trades: [] },
+        { name: 'LFF 002', trade_count: 1, contracts: 1, net_pnl: '200.00', net_points: '2', trades: [] },
+        { name: 'LFF 003', trade_count: 1, contracts: 1, net_pnl: '100.00', net_points: '1', trades: [] },
+        { name: 'LFF 004', trade_count: 2, contracts: 3, net_pnl: '50.00', net_points: '0.5', trades: [] },
+        { name: 'LFF 005', trade_count: 1, contracts: 1, net_pnl: '-80.00', net_points: '-1', trades: [] },
       ],
     }
     const lines = periodCardModel(many, day, byAccount, ctx).accounts
@@ -281,10 +282,10 @@ describe('copy-traded accounts', () => {
   const COPIED = {
     ...DAY,
     by_account: [
-      { name: 'Apex 50K', trade_count: 1, contracts: 1, net_pnl: '150.00', net_points: '3' },
-      { name: 'LFF 001', trade_count: 2, contracts: 2, net_pnl: '-498.00', net_points: '-10' },
-      { name: 'LFF 002', trade_count: 2, contracts: 2, net_pnl: '-500.00', net_points: '-10' },
-      { name: 'LFF 003', trade_count: 2, contracts: 2, net_pnl: '-502.00', net_points: '-10' },
+      { name: 'Apex 50K', trade_count: 1, contracts: 1, net_pnl: '150.00', net_points: '3', trades: [] },
+      { name: 'LFF 001', trade_count: 2, contracts: 2, net_pnl: '-498.00', net_points: '-10', trades: [] },
+      { name: 'LFF 002', trade_count: 2, contracts: 2, net_pnl: '-500.00', net_points: '-10', trades: [] },
+      { name: 'LFF 003', trade_count: 2, contracts: 2, net_pnl: '-502.00', net_points: '-10', trades: [] },
     ],
   }
   const picked = { ...ALL_ON, breakdown: 'accounts', copied: ['LFF 001', 'LFF 002', 'LFF 003'] } as const
@@ -317,8 +318,8 @@ describe('copy-traded accounts', () => {
       ...COPIED,
       by_account: [
         ...COPIED.by_account,
-        { name: 'Topstep 1', trade_count: 1, contracts: 1, net_pnl: '20.00', net_points: '1' },
-        { name: 'Topstep 2', trade_count: 1, contracts: 1, net_pnl: '10.00', net_points: '0.5' },
+        { name: 'Topstep 1', trade_count: 1, contracts: 1, net_pnl: '20.00', net_points: '1', trades: [] },
+        { name: 'Topstep 2', trade_count: 1, contracts: 1, net_pnl: '10.00', net_points: '0.5', trades: [] },
       ],
     }
     expect(periodCardModel(many, day, picked, ctx).accounts?.map((a) => a.name)).toEqual([
@@ -337,5 +338,67 @@ describe('a copy-traded line’s name', () => {
     expect(copiedName(['LFF-0011', 'LFF-0012'])).toBe('LFF-0011, 0012')
     expect(copiedName(['Apex 07', 'Lucid 01'])).toBe('Apex 07, Lucid 01')
     expect(copiedName(['Acct1', 'Acct2'])).toBe('Acct1, Acct2')
+  })
+})
+
+describe('trades copied across the picked accounts', () => {
+  const at = (seconds: number) => new Date(Date.UTC(2026, 10, 13, 14, 30, seconds)).toISOString()
+  const t = (net: string, seconds: number, symbol = 'NQZ6') => ({
+    symbol,
+    direction: 'long' as const,
+    entry_at: at(seconds),
+    net_pnl: net,
+  })
+  const acct = (name: string, trades: ReturnType<typeof t>[]) => ({
+    name,
+    trade_count: trades.length,
+    contracts: trades.length,
+    net_pnl: '0.00',
+    net_points: '0',
+    trades,
+  })
+  // One trade on Apex, a win; one losing trade copied across five LFF accounts, filled up to 3 seconds apart.
+  const COPIES = {
+    ...DAY,
+    summary: { ...SUMMARY, trade_count: 6, win_count: 1, loss_count: 5, breakeven_count: 0, win_rate: 1 / 6 },
+    by_account: [
+      acct('Apex 50K', [t('300.00', 50)]),
+      ...[1, 2, 3, 4, 5].map((n) => acct(`LFF 00${n}`, [t('-500.00', n % 3)])),
+    ],
+  }
+  const lff = ['LFF 001', 'LFF 002', 'LFF 003', 'LFF 004', 'LFF 005']
+
+  it('count once: two trades taken, one won, a 50% win rate', () => {
+    expect(tradesTaken(COPIES, lff)).toEqual({ count: 2, wins: 1, losses: 1 })
+    const card = periodCardModel(COPIES, day, { ...ALL_ON, breakdown: 'accounts', copied: lff }, ctx)
+    expect(card.legs.find((l) => l.label === 'Trades')).toEqual({ label: 'Trades', value: '2', sub: '1 W · 1 L' })
+    expect(card.legs.find((l) => l.label === 'Win rate')?.value).toBe('50%')
+  })
+
+  it('count every copy when nothing is put together, or in the best and worst trade breakdown', () => {
+    expect(tradesTaken(COPIES, ['LFF 001'])).toBeNull()
+    const trades = { ...ALL_ON, copied: lff }
+    expect(periodCardModel(COPIES, day, trades, ctx).legs.find((l) => l.label === 'Trades')?.value).toBe('6')
+  })
+
+  it('keep apart entries in another contract, more than 10 seconds apart, or two on one account', () => {
+    const apart = {
+      ...COPIES,
+      by_account: [
+        acct('A', [t('10.00', 0), t('10.00', 2)]), // two of A's own trades: never one copy
+        acct('B', [t('10.00', 1, 'ESZ6'), t('-10.00', 15)]), // another contract; 15 s after A's first
+      ],
+      summary: { ...SUMMARY, trade_count: 4, win_count: 3, loss_count: 1 },
+    }
+    expect(tradesTaken(apart, ['A', 'B'])).toEqual({ count: 4, wins: 3, losses: 1 })
+  })
+
+  it('judge a copied trade by its copies added up', () => {
+    const mixed = {
+      ...COPIES,
+      summary: { ...SUMMARY, trade_count: 2, win_count: 1, loss_count: 1 },
+      by_account: [acct('A', [t('25.00', 0)]), acct('B', [t('-5.00', 1)])],
+    }
+    expect(tradesTaken(mixed, ['A', 'B'])).toEqual({ count: 1, wins: 1, losses: 0 })
   })
 })
